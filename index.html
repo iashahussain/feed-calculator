@@ -344,7 +344,7 @@ select:focus,input:focus{border-color:var(--accent)}
       <div class="settings-section">
         <div class="settings-section-title">How it works</div>
         <div style="font-size:.85rem;line-height:1.6;color:var(--muted)">
-          <strong>1.</strong> Enter the patient — weight (Step 1), and daily targets if you have them.<br>
+          <strong>1.</strong> Enter the patient — weight and age band (Step 1), and daily targets if you have them.<br>
           <strong>2.</strong> Choose the feed &amp; formula (Step 2). In Step 3 pick <strong>Estimate current intake</strong> or <strong>Calculate Nutrition Support</strong>.<br>
           <strong>3.</strong> Add fluids/flushes (Step 4) if tube-fed, then <strong>Calculate</strong>.
         </div>
@@ -390,6 +390,16 @@ select:focus,input:focus{border-color:var(--accent)}
     </div>
   </div>
   <div class="hint" style="margin-top:.35rem"><i>Enter your calculated requirements to see the result as % of target (the adequacy bars).</i></div>
+  <div id="age-band-row" style="margin-top:.7rem">
+    <label>Age band <span style="font-weight:400;color:var(--muted)">(checks the fortification limits)</span></label>
+    <div class="conc-row">
+      <div class="conc-btn" id="ab-0-6m" onclick="setAgeBand('0-6m')">&lt;6 months</div>
+      <div class="conc-btn" id="ab-6-12m" onclick="setAgeBand('6-12m')">6–12 months</div>
+      <div class="conc-btn" id="ab-1-2y" onclick="setAgeBand('1-2y')">1–2 years</div>
+      <div class="conc-btn" id="ab-older" onclick="setAgeBand('older')">&gt;2 years</div>
+    </div>
+    <div class="hint" id="age-band-hint">Not chosen — fortification limits will not be checked.</div>
+  </div>
 </div>
 
 <!-- FEED TYPE -->
@@ -455,14 +465,16 @@ select:focus,input:focus{border-color:var(--accent)}
       <div style="font-weight:700;margin-bottom:.4rem;font-size:.82rem">EBM Reference Values (RCH)</div>
       <div class="fi-row"><span>Plain EBM</span><span class="fi-val">67 kcal/100ml · 1.0g protein</span></div>
     </div>
-    <label>Fortification target (RCH method)</label>
-    <div class="conc-row">
-      <div class="conc-btn active" id="ef-std" onclick="setEBMFort('std')">No fortification<br><small>67 kcal/100ml</small></div>
-      <div class="conc-btn" id="ef-x125" onclick="setEBMFort('x125')">84 kcal/100ml<br><small>1 tsp per 80ml EBM</small></div>
-      <div class="conc-btn" id="ef-x15" onclick="setEBMFort('x15')">100 kcal/100ml<br><small>2 tsp per 80ml EBM</small></div>
+    <label>Fortification recipe (RCH — whole level teaspoons)</label>
+    <div class="conc-row" style="flex-wrap:wrap">
+      <div class="conc-btn active" id="ef-std" style="flex:1 1 30%" onclick="setEBMFort('std')">No fortification<br><small>67 kcal/100ml</small></div>
+      <div class="conc-btn" id="ef-t1_100" style="flex:1 1 30%" onclick="setEBMFort('t1_100')">80 kcal/100ml<br><small>1 tsp per 100ml EBM</small></div>
+      <div class="conc-btn" id="ef-x125" style="flex:1 1 30%" onclick="setEBMFort('x125')">84 kcal/100ml<br><small>1 tsp per 80ml EBM · RCH standard</small></div>
+      <div class="conc-btn" id="ef-t2_100" style="flex:1 1 30%" onclick="setEBMFort('t2_100')">93 kcal/100ml<br><small>2 tsp per 100ml EBM</small></div>
+      <div class="conc-btn" id="ef-x15" style="flex:1 1 30%" onclick="setEBMFort('x15')">100 kcal/100ml<br><small>2 tsp per 80ml EBM · RCH standard</small></div>
     </div>
     <label>Formula powder used for fortification</label>
-    <select id="ebmFortFormula" onchange="updateEBMFortInfo()">
+    <select id="ebmFortFormula" onchange="ebmFortChanged()">
       <option value="">— select formula —</option>
     </select>
     <div id="ebm-fort-info" class="section-hidden ebm-fort-info"></div>
@@ -992,11 +1004,20 @@ const FORMULAS = {
 
 const EBM_REF = { kcal:67, protein:1.0, fat:4.2, cho:7.3, sodium:15, potassium:53, name:"EBM" };
 
+// Fortified EBM recipes — RCH "Fortification of EBM or infant formula ready reckoner".
+// Every recipe is WHOLE level metric teaspoons (1 tsp = 5ml measure ≈ 2.5g powder) into a round
+// volume of milk: tsp teaspoons per `per` ml EBM. kcal/protein/fat/cho are the reckoner figures
+// for an average Stage 1 formula (1 tsp adds ~13 kcal, 0.3g protein, 0.7g fat, 1.5g CHO); they
+// are used only until a powder is chosen — then the figures for that powder are worked out.
+// The two 80ml recipes are the standard fortification levels used at RCH.
 const EBM_FORT = {
-  std:  { kcal:67,  protein:1.0, fat:4.2, cho:7.3, tsp:0, label:"Plain EBM" },
-  x125: { kcal:84,  protein:1.4, fat:5.1, cho:9.0, tsp:1, label:"EBM + 1 tsp/80ml (84 kcal/100ml)" },
-  x15:  { kcal:100, protein:1.7, fat:6.0, cho:10.7, tsp:2, label:"EBM + 2 tsp/80ml (100 kcal/100ml)" }
+  std:    { kcal:67,  protein:1.0, fat:4.2, cho:7.3,  tsp:0, per:0,   label:"Plain EBM" },
+  t1_100: { kcal:80,  protein:1.3, fat:4.9, cho:8.8,  tsp:1, per:100, label:"EBM + 1 tsp/100ml (80 kcal/100ml)" },
+  x125:   { kcal:84,  protein:1.4, fat:5.1, cho:9.0,  tsp:1, per:80,  rch:true, label:"EBM + 1 tsp/80ml (84 kcal/100ml)" },
+  t2_100: { kcal:93,  protein:1.6, fat:5.6, cho:10.3, tsp:2, per:100, label:"EBM + 2 tsp/100ml (93 kcal/100ml)" },
+  x15:    { kcal:100, protein:1.7, fat:6.0, cho:10.7, tsp:2, per:80,  rch:true, label:"EBM + 2 tsp/80ml (100 kcal/100ml)" }
 };
+const EBM_FORT_KEYS = ['std','t1_100','x125','t2_100','x15'];
 
 // Shaw, 2015 fortification limits — the same table is used in the RCH Formula Manipulation Workshop (2024)
 const SAFETY = {
@@ -1005,6 +1026,95 @@ const SAFETY = {
   "1-2y":  { label:"1–2 years",   protPctMin:5,  protPctMax:15, choMin:15, choMax:20, fatMin:null, fatMax:7 },
   "older": { label:">2 years",    protPctMin:5,  protPctMax:15, choMin:20, choMax:30, fatMin:null, fatMax:7 }
 };
+
+// ── Age band + one shared limits check ───────────────────────────────────────
+// The age band is chosen in Step 1 (paeds only). It is used ONLY to check the feed
+// against the fortification limits — it does not estimate requirements or fluids.
+let ageBand = '';                                   // '' = not chosen → limits not checked
+const AGE_BANDS = ['0-6m','6-12m','1-2y','older'];
+function currentAgeBand() { return patientType === 'paeds' ? ageBand : ''; }
+function setAgeBand(key) {
+  ageBand = (ageBand === key) ? '' : key;           // tap the active one again to clear it
+  refreshAgeBandUI();
+  const out = document.getElementById('output-section'); if(out) out.style.display = 'none';
+  try { updateConcRecipe(); } catch(e) {}
+  try { updateEBMFortInfo(); } catch(e) {}
+}
+function refreshAgeBandUI() {
+  AGE_BANDS.forEach(k => document.getElementById('ab-'+k)?.classList.toggle('active', k === ageBand));
+  const row = document.getElementById('age-band-row'); if(row) row.style.display = patientType === 'adult' ? 'none' : '';
+  const hint = document.getElementById('age-band-hint');
+  if(hint) hint.textContent = ageBand ? `Limits checked for ${SAFETY[ageBand].label}. Tap again to clear.` : 'Not chosen — fortification limits will not be checked.';
+}
+// How the table is read:
+//   Protein (% of energy) is a range — below it and above it are both reported.
+//   CHO and fat (g/100ml) are ceilings — under the band is fine, inside the band is
+//   "at the limit" (the top of what is usually tolerated), over the band is flagged.
+function checkLimits(per100, limKey) {
+  const lim = SAFETY[limKey];
+  if(!lim || !per100 || !per100.kcal) return null;
+  const r1 = v => Math.round(v * 10) / 10;
+  const items = [];
+  const protPct = r1(per100.protein * 4 / per100.kcal * 100);
+  items.push({ name:'Protein', value:`${protPct}% energy`, limit:`${lim.protPctMin}–${lim.protPctMax}%`,
+    state: protPct > lim.protPctMax ? 'bad' : protPct < lim.protPctMin ? 'edge' : 'ok',
+    note:  protPct > lim.protPctMax ? 'above range' : protPct < lim.protPctMin ? 'below range' : '' });
+  const ceiling = (name, v, min, max) => {
+    v = r1(v);
+    const limit = min ? `${min}–${max}g/100ml` : `≤${max}g/100ml`;
+    let state = 'ok', note = '';
+    if(v > max) { state = 'bad'; note = 'above limit'; }
+    else if(min && v >= min) { state = 'edge'; note = 'at the limit'; }
+    items.push({ name, value:`${v}g/100ml`, limit, state, note });
+  };
+  ceiling('CHO', per100.cho, lim.choMin, lim.choMax);
+  ceiling('Fat', per100.fat, lim.fatMin, lim.fatMax);
+  return { lim, limKey, items, anyBad: items.some(i => i.state === 'bad'), anyEdge: items.some(i => i.state === 'edge') };
+}
+const _limMark = i => i.state === 'ok' ? '✓' : i.state === 'edge' ? `● ${i.note}` : `⚠ ${i.note}`;
+function limitsFlagsHtml(chk) {                     // result cards
+  if(!chk) return '';
+  const cls = { ok:'ok', edge:'warn-f', bad:'bad' };
+  return '<div style="margin-top:.5rem;font-size:.76rem"><div style="font-weight:700;color:var(--muted);margin-bottom:.3rem;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em">Fortification limits (Shaw, 2015 · RCH) — ' + chk.lim.label + '</div>'
+    + chk.items.map(i => `<div class="flag ${cls[i.state]}">${i.name}: ${i.value} &nbsp;[limit: ${i.limit}] ${_limMark(i)}</div>`).join('') + '</div>';
+}
+function limitsInlineHtml(chk) {                    // one compact line for the recipe / fortification boxes
+  if(!chk) return '';
+  const col = { ok:'#166534', edge:'#92400e', bad:'#9f1239' };
+  return `<div><span style="color:var(--muted)">${chk.lim.label}:</span> ` + chk.items.map(i =>
+    `<span style="color:${col[i.state]}${i.state==='bad'?';font-weight:700':''}">${i.name}: ${i.value.replace('/100ml','')} [${i.limit.replace('/100ml','')}] ${_limMark(i)}</span>`).join(' &nbsp;') + '</div>';
+}
+function limitsLines(chk) {                         // plain text for the notes
+  if(!chk) return [];
+  return [`Fortification limits (Shaw, 2015) — ${chk.lim.label}:`]
+    .concat(chk.items.map(i => `  ${(i.name+':').padEnd(9)} ${i.value}  [${i.limit}]  ${_limMark(i)}`));
+}
+
+// ── Protein per kg (infants) ──────────────────────────────────────────────────
+// RCH Formula Manipulation Workshop (2024): when fortifying or concentrating, aim to keep
+// protein under 4 g/kg/day in infants. Checked for the two infant age bands only, on the
+// day's total protein from all feeds. Needs a weight and an age band.
+const PROTEIN_KG_LIMIT = 4;
+function proteinKgCheck(protDay, weight, band) {
+  if(patientType !== 'paeds' || (band !== '0-6m' && band !== '6-12m')) return null;
+  if(!(weight > 0)) return { noWeight:true };
+  if(protDay == null || isNaN(protDay)) return null;
+  const v = Math.round(protDay / weight * 10) / 10;
+  return { value:v, over: v >= PROTEIN_KG_LIMIT, text: `${v.toFixed(1)} g/kg/day` };
+}
+function proteinKgFlagHtml(pk) {                    // result card
+  if(!pk) return '';
+  if(pk.noWeight) return '<div class="flag warn-f">Protein per kg not checked — enter the weight in Step 1.</div>';
+  return pk.over
+    ? `<div class="flag bad">Protein: ${pk.text} &nbsp;[aim under ${PROTEIN_KG_LIMIT} g/kg/day in infants — RCH] ⚠ too high</div>`
+    : `<div class="flag ok">Protein: ${pk.text} &nbsp;[aim under ${PROTEIN_KG_LIMIT} g/kg/day in infants — RCH] ✓</div>`;
+}
+function proteinKgLine(pk) {                        // plain text for the notes
+  if(!pk || pk.noWeight) return '';
+  return pk.over
+    ? `Protein per kg: ${pk.text}  ⚠ at or above ${PROTEIN_KG_LIMIT} g/kg/day (RCH: aim under ${PROTEIN_KG_LIMIT} g/kg/day in infants)`
+    : `Protein per kg: ${pk.text}  ✓ under ${PROTEIN_KG_LIMIT} g/kg/day (RCH aim for infants)`;
+}
 
 // ── Settings: Pharmacies & Availability ──────────────────────────────────────
 const STORAGE_KEY = 'formulaCalc_settings_v1';
@@ -1712,7 +1822,10 @@ function updateVolPreview() {
   // Scoop equivalents at standard dilution
   let scoopLine = '';
   const pv = prepFor(f, vol);
-  if(pv) scoopLine = `Prep: ${pv.label} scoop${pv.scoops!==1?'s':''} (${pv.grams}g) + ${pv.water}ml water → ${vol}ml${pv.factor!==1?`  (×${pv.factor} strength)`:''}\n`;
+  if(pv) {
+    scoopLine = `Prep: ${prepText(pv, {grams:true})}${pv.factor!==1?`  (×${pv.factor} strength)`:''}\n`;
+    const wh = prepWasteHint(pv); if(wh) scoopLine += wh + '\n';
+  }
 
   let text = `${vol}ml × ${freq} feeds = ${Math.round(totalVol)}ml/day\n`;
   if(scoopLine) text += scoopLine;
@@ -1755,7 +1868,7 @@ function uc2Update() {
     if(!f || !f.kcal) { document.getElementById('uc2-working').classList.add('section-hidden'); return; }
     feedKcal = f.kcal; feedProt = f.protein;
   } else if(feedType === 'ebm') { feedKcal = EBM_REF.kcal; feedProt = EBM_REF.protein; }
-  else if(feedType === 'ebmfort') { const fort = EBM_FORT[ebmFortLevel]; feedKcal = fort.kcal; feedProt = fort.protein; }
+  else if(feedType === 'ebmfort') { const e = ebmFortEff(); feedKcal = e.kcal; feedProt = e.protein; }
   else { document.getElementById('uc2-working').classList.add('section-hidden'); return; }
 
   const vol = parseFloat(document.getElementById('uc2-vol').value) || 0;
@@ -1781,6 +1894,15 @@ function uc2Update() {
     }
     const sc = f ? getScoopInfo(f, vol) : null;
     if(sc) lines.push(`Prep:    ${sc}`);
+    const scWaste = f ? prepWasteHint(prepFor(f, vol)) : '';
+    if(scWaste) lines.push(scWaste);
+    if(feedType === 'ebmfort') {
+      const e = ebmFortEff();
+      if(e.fort.tsp) {
+        lines.push(`Recipe:  ${e.fort.tsp} level tsp per ${e.fort.per}ml EBM → about ${e.kcal} kcal/100ml`);
+        ebmFortPlanLines(e.fort, e.fortF, vol, freq).forEach(l => lines.push('  ' + l));
+      }
+    }
   }
 
   // What's needed to reach the energy target (suggestion only — not auto-filled)
@@ -1807,7 +1929,7 @@ function fillUc2ToTarget() {
   let fk = null;
   if(feedType === 'formula') { const f = getEffectiveFormula(); if(!f || !f.kcal) { alert('Select a formula first.'); return; } fk = f.kcal; }
   else if(feedType === 'ebm') fk = EBM_REF.kcal;
-  else if(feedType === 'ebmfort') fk = EBM_FORT[ebmFortLevel].kcal;
+  else if(feedType === 'ebmfort') fk = ebmFortEff().kcal;
   else return;
   const need = Math.round(tk / fk * 100);
   const vol = parseFloat(document.getElementById('uc2-vol').value) || 0;
@@ -1917,7 +2039,7 @@ function _uc2SolveOther_legacy(changed) {
       const fortF = fortKey ? FORMULAS.paediatric.formulas[fortKey] : null;
       const fortName = fortF ? fortF.name : 'formula powder';
       const fv = effectivePractical.volPractical;
-      const fcalc = fortF ? calcEBMFortification(fort.kcal, fortF) : null;
+      const fcalc = fortF ? calcEBMFortification(fort, fortF) : null;
       if(fcalc) {
         // RCH additive, per-formula: measure the full feed volume of EBM, add powder on top
         const exactG = fcalc.powderGPer100ml * fv/100;
@@ -1947,8 +2069,15 @@ function _uc2SolveOther_legacy(changed) {
 //     divide the tin's water-per-scoop by the factor, rounded to a practical 5ml
 //     (1 per 30ml → 25ml → 20ml · 1 per 50ml → 40ml → 35ml · 1 per 60ml → 50ml → 40ml).
 //   scoops = feed volume ÷ the volume one scoop makes at that ratio (its water plus the
-//     space the powder itself takes up), rounded to the nearest ½ scoop
-//   water  = scoops × water-per-scoop, so the ratio stays right when scoops are rounded
+//     space the powder itself takes up), rounded UP to a WHOLE scoop — the RCH worked
+//     answers never use part-scoops, because a half scoop cannot be measured reliably.
+//   water  = scoops × water-per-scoop, so the strength is always exactly right
+//   The mix therefore makes the feed volume or a little more: the recipe says what it
+//   makes, how much to give, and that the rest is discarded. (Scoops typed in by hand —
+//   "how was the feed prepared?" — are used exactly as entered.)
+//   ADULTS are the exception (her decision, 15 Dec 2026): scoops go to the nearest ½ and the
+//   recipe is written for the feed volume itself, with nothing discarded — the stakes are
+//   low and it keeps orders simple for the volumes hospitals usually give.
 function _scoopYield(f) { return f.scoopG / (f.stdDilution / 100); }   // ml made by 1 scoop at the tin recipe
 function _scoopDisplacement(f) {                                        // ml of volume one scoop of powder adds
   let disp = _scoopYield(f) - f.stdWaterPerScoop;
@@ -1968,21 +2097,55 @@ function prepFor(f, vol, scoopsGiven) {
   const factor = f._factor || 1;              // set by getEffectiveFormula() for ×1.25 / ×1.5
   const waterPerScoop = _waterPerScoop(f, factor);
   const mlPerScoop = waterPerScoop + _scoopDisplacement(f);   // volume one scoop makes at this ratio
-  const scoops = scoopsGiven || (vol ? Math.round(vol / mlPerScoop * 2) / 2 : 0);
+  // Whole scoops, rounded up — unless the scoop count below already makes the feed to within
+  // 3% (or 2ml), in which case an extra scoop would be made only to be thrown away
+  // (e.g. 5 scoops making 196ml is the recipe for a 200ml feed).
+  const halfScoops = patientType === 'adult';   // adults: nearest ½ scoop, recipe written for the feed volume
+  let scoops = scoopsGiven || 0;
+  if(!scoops && vol) {
+    if(halfScoops) {
+      scoops = Math.round(vol / mlPerScoop * 2) / 2;
+    } else {
+      const down = Math.floor(vol / mlPerScoop + 1e-9);
+      const shortfall = vol - down * mlPerScoop;
+      scoops = (down >= 1 && shortfall <= Math.max(0.03 * vol, 2)) ? down : down + 1;
+    }
+  }
   if(!(scoops > 0)) return null;
+  const makes = (halfScoops && !scoopsGiven && vol) ? Math.round(vol) : Math.round(scoops * mlPerScoop);
+  const give = (!halfScoops && !scoopsGiven && vol) ? Math.round(vol * 10) / 10 : null;
+  let discard = give != null ? Math.round(makes - give) : 0;
+  if(discard < 5) discard = 0;                // under 5ml is within measuring error — not worth an instruction
   return {
-    scoops, factor, waterPerScoop,
+    scoops, factor, waterPerScoop, mlPerScoop,
     label: String(Math.round(scoops * 100) / 100),
     grams: Math.round(scoops * f.scoopG),
     water: Math.round(scoops * waterPerScoop),
-    makes: Math.round(scoops * mlPerScoop)
+    makes, give, discard,
+    wastePct: discard ? Math.round(discard / makes * 100) : 0
   };
+}
+// One wording for every place a scoop recipe is shown.
+//   "2 level scoops (9g) + 60ml water → makes about 67ml; give 60ml, discard the rest (about 7ml)"
+function prepText(p, opt) {
+  if(!p) return '';
+  const o = opt || {};
+  let s = `${p.label} ${o.level === false ? '' : 'level '}scoop${p.scoops!==1?'s':''}${o.grams ? ` (${p.grams}g)` : ''} + ${p.water}ml water → makes about ${p.makes}ml`;
+  if(p.discard) s += `; give ${p.give}ml, discard the rest (about ${p.discard}ml)`;
+  return s;
+}
+// For the dietitian, not the family: when a fifth or more of each mix is thrown away,
+// name the feed sizes that use whole scoops with nothing left over.
+function prepWasteHint(p) {
+  if(!p || !p.discard || p.wastePct < 20) return '';
+  const below = p.scoops > 1 ? `${Math.round((p.scoops - 1) * p.mlPerScoop)}ml (${p.scoops - 1} scoop${p.scoops - 1 !== 1 ? 's' : ''}) or ` : '';
+  return `⚠ About ${p.wastePct}% of each mix is discarded. Feed sizes with no waste: ${below}${p.makes}ml (${p.label} scoop${p.scoops !== 1 ? 's' : ''}).`;
 }
 
 function getScoopInfo(f, vol) {
   const p = prepFor(f, vol);
   if(!p) return null;
-  return `${p.label} level scoop${p.scoops!==1?'s':''} (${p.grams}g) + ${p.water}ml water → ${vol}ml`;
+  return prepText(p, {grams:true});
 }
 
 // Returns practical (rounded) recommendation + actual kcal from rounded values
@@ -1993,13 +2156,13 @@ function getPracticalRec(f, totalVolNeeded, freq) {
   const volExact = totalVolNeeded / freq;
   const volPractical = Math.round(volExact / 5) * 5;
 
-  // Step 2: round scoops to nearest 0.5
+  // Step 2: whole scoops, rounded up (see prepFor)
   let scoopStr = '', waterMl = 0, powderG = 0;
   const pr = prepFor(f, volPractical);
   if(pr) {
     powderG = Math.round(pr.scoops * f.scoopG * 10) / 10;
     waterMl = pr.water;
-    scoopStr = `${pr.label} scoop${pr.scoops!==1?'s':''} (${powderG}g) + ${waterMl}ml water`;
+    scoopStr = prepText(pr, {grams:true});
   } else if(f.type === 'sachet') {
     scoopStr = `1 sachet (${f.sachetG}g) + ${f.sachetWater}ml water = ${f.sachetVolume}ml`;
   }
@@ -2036,7 +2199,7 @@ function loadExample() {
   setFeedType('formula');
   setUseCase(1);
   document.getElementById('weight').value = '14';
-  const _ageEl = document.getElementById('ageGroup'); if(_ageEl) _ageEl.value = '2-6y';
+  ageBand = 'older'; refreshAgeBandUI();
   document.getElementById('targetKcal').value = '1000';
   document.getElementById('targetProt').value = '25';
   if(typeof updateEER === 'function') updateEER();
@@ -2183,6 +2346,7 @@ function setPatientType(type) {
   updateVolPreview();
   if(inputMethod==='scoop') updateScoopPreview();
   document.getElementById('adult-formula-note').classList.toggle('section-hidden', type !== 'adult');
+  refreshAgeBandUI();            // age band is a paediatric question
 }
 
 function setFeedType(type) {
@@ -2287,7 +2451,7 @@ function buildAvailabilityHTML(key) {
 
 // Bedside prep cheat sheet: scoops/water for common volumes at standard dilution.
 // Uses the same reconstitution model as the rest of the tool (see getPracticalRec):
-// scoops = vol × stdDilution% / scoopG, rounded to nearest ½; water = scoops × stdWaterPerScoop.
+// One row per whole scoop: water = scoops × stdWaterPerScoop; makes = scoops × the volume one scoop makes.
 function buildPrepSheet(f) {
   if(!f) return '';
   let rows = '', headUnit = '', ratio = '';
@@ -2307,26 +2471,42 @@ function buildPrepSheet(f) {
     headUnit = 'Scoops (powder)';
     ratio = `1 scoop (${f.scoopG} g) + ${f.stdWaterPerScoop} ml water → ~${Math.round(_scoopYield(f))} ml`
       + (f.multiConc ? ' · at standard 1.0 strength' : '');
-    [30, 60, 90, 100, 120, 150, 180, 200, 210, 240].forEach(vol => {
-      const scoopsR = Math.round(vol * (f.stdDilution / 100) / f.scoopG * 2) / 2;
-      if(scoopsR <= 0) return;
-      const water = Math.round(scoopsR * f.stdWaterPerScoop);
-      const grams = Math.round(scoopsR * f.scoopG);
-      const lbl = scoopsR === Math.round(scoopsR) ? scoopsR : scoopsR.toFixed(1);
-      // kcal / protein of the powder actually in the bottle (scoops are rounded to ½)
-      const madeVol = scoopsR * _scoopYield(f);
+    if(patientType === 'adult') {
+      // Adults: common volumes, scoops to the nearest ½
+      [30, 60, 90, 100, 120, 150, 180, 200, 210, 240].forEach(vol => {
+        const scoopsR = Math.round(vol * (f.stdDilution / 100) / f.scoopG * 2) / 2;
+        if(scoopsR <= 0) return;
+        const water = Math.round(scoopsR * f.stdWaterPerScoop);
+        const grams = Math.round(scoopsR * f.scoopG);
+        const lbl = scoopsR === Math.round(scoopsR) ? scoopsR : scoopsR.toFixed(1);
+        const madeVol = scoopsR * _scoopYield(f);   // kcal / protein of the powder actually in the feed
+        const kcal = f.kcal ? Math.round(f.kcal * madeVol / 100) : '—';
+        const prot = f.protein ? (f.protein * madeVol / 100).toFixed(1) : '—';
+        rows += `<tr><td>${vol} ml</td><td>${lbl} (${grams} g)</td><td>${water} ml</td><td>${kcal}</td><td>${prot} g</td></tr>`;
+      });
+    } else
+    // Children: whole scoops only (RCH) — one row per scoop count, with what that mix makes.
+    for(let n = 1; n <= 8; n++) {
+      const water = Math.round(n * f.stdWaterPerScoop);
+      const grams = Math.round(n * f.scoopG);
+      const madeVol = n * _scoopYield(f);
       const kcal = f.kcal ? Math.round(f.kcal * madeVol / 100) : '—';
       const prot = f.protein ? (f.protein * madeVol / 100).toFixed(1) : '—';
-      rows += `<tr><td>${vol} ml</td><td>${lbl} (${grams} g)</td><td>${water} ml</td><td>${kcal}</td><td>${prot} g</td></tr>`;
-    });
+      rows += `<tr><td>~${Math.round(madeVol)} ml</td><td>${n} (${grams} g)</td><td>${water} ml</td><td>${kcal}</td><td>${prot} g</td></tr>`;
+    }
   } else {
     return ''; // supplements / no standard-dilution data
   }
+  const foot = f.type === 'sachet'
+    ? 'Add the powder to the measured water — always verify against the pack.'
+    : (patientType === 'adult'
+      ? 'Level scoops; add powder to the measured water. Scoops rounded to nearest ½ — always verify against the tin.'
+      : 'Whole level scoops only; add powder to the measured water. For a smaller feed, make the next row up, give the amount needed and discard the rest. Always verify against the tin.');
   return `<details class="fi-details prep-sheet">
       <summary>📋 Prep cheat sheet — standard dilution</summary>
       <div class="prep-ratio">${ratio}</div>
-      <table class="prep-table"><thead><tr><th>Make</th><th>${headUnit}</th><th>Water</th><th>kcal</th><th>Protein</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="prep-foot">Level scoops; add powder to the measured water. Scoops rounded to nearest ½ — always verify against the tin.</div>
+      <table class="prep-table"><thead><tr><th>${patientType === 'adult' ? 'Make' : 'Makes'}</th><th>${headUnit}</th><th>Water</th><th>kcal</th><th>Protein</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="prep-foot">${foot}</div>
     </details>`;
 }
 
@@ -2537,6 +2717,10 @@ function updateConcRecipe() {
   const kcalResult = Math.round(f.kcal);
   const protResult = f.protein.toFixed(2);
 
+  const bandNow = currentAgeBand();
+  const limHtml = bandNow
+    ? `<div style="margin-top:.35rem"><strong>Fortification limits:</strong></div>` + limitsInlineHtml(checkLimits({ kcal:f.kcal, protein:f.protein, fat:f.fat, cho:f.cho }, bandNow))
+    : `<div style="margin-top:.35rem;color:#92400e">Fortification limits not checked — choose an age band in Step 1.</div>`;
   const box = document.getElementById('conc-recipe');
   box.classList.remove('section-hidden');
   box.innerHTML = `<div class="rb-title">Recipe — ×${factor} (${kcalResult} kcal/100ml)</div>
@@ -2544,6 +2728,7 @@ function updateConcRecipe() {
     <div>Scoop recipe: <strong>1 scoop per ${waterPerScoop}ml water</strong> <span style="color:var(--muted)">(${techNote}standard: 1 per ${base.stdWaterPerScoop}ml)</span></div>
     <div>By weight (“up to” method): <strong>${newDilPct}g powder</strong>, then add water <strong>up to 100ml</strong> <span style="color:var(--muted)">— more accurate; use for large batches</span></div>
     <div>Energy: <strong>${kcalResult} kcal/100ml</strong> · Protein: <strong>${protResult}g/100ml</strong></div>
+    ${limHtml}
     <div style="margin-top:.3rem;color:var(--muted);font-size:.7rem">Method: RCH Formula Manipulation Workshop (2024) — tin water per scoop ÷ ${factor}, rounded for practical use. Verify with actual tin values. Manipulation is off-label.</div>`;
 }
 
@@ -2574,41 +2759,117 @@ function setPeptConc(level) {
 }
 
 function setEBMFort(level) {
-  ebmFortLevel = level;
-  ['std','x125','x15'].forEach(l => {
-    const map = {std:'ef-std',x125:'ef-x125',x15:'ef-x15'};
-    document.getElementById(map[l])?.classList.toggle('active', l===level);
-  });
+  ebmFortLevel = EBM_FORT[level] ? level : 'std';
+  EBM_FORT_KEYS.forEach(l => document.getElementById('ef-' + l)?.classList.toggle('active', l === ebmFortLevel));
+  ebmFortChanged();
+}
+// Recipe or powder changed: refresh the panel, and the planning box if it is showing.
+function ebmFortChanged() {
   updateEBMFortInfo();
+  if(feedType === 'ebmfort') {
+    const out = document.getElementById('output-section'); if(out) out.style.display = 'none';
+    if(useCase === 2) { try { uc2Update(); } catch(e) {} }
+  }
 }
 
-function calcEBMFortification(targetKcal100ml, fortF) {
+function calcEBMFortification(fort, fortF) {
   // ── RCH (Royal Children's Hospital) additive breast-milk fortification model ──
-  // EBM stays at its own density (67 kcal/100ml ≈ 280 kJ); the infant-formula powder
-  // ADDS its energy/macros on top. To lift 280→350 kJ (67→84 kcal) you add the energy
-  // contained in ~3.3g standard powder per 100ml EBM; 280→420 kJ (67→100) needs ~6.5g.
-  // We do NOT subtract displaced EBM — matching the RCH recipe sheets/template.
-  // Amounts are per-formula (use the selected formula's own energy density) and are
-  // measured by metric teaspoon (1 level tsp ≈ 2.5g), because the product scoop is too
-  // large to measure the few grams needed for small feed volumes.
-  if(!fortF || !fortF.stdDilution || !fortF.kcal) return null;
+  // The RECIPE is fixed: a whole number of level metric teaspoons (1 tsp ≈ 2.5g powder) into
+  // a round volume of EBM — see EBM_FORT. This works out what that recipe delivers with the
+  // chosen powder. EBM stays at its own density (67 kcal/100ml ≈ 280 kJ) and the powder ADDS
+  // its energy and macros on top; displaced EBM is not subtracted, matching the RCH recipe
+  // sheets. Teaspoons are used because the product scoop is too large for small volumes and
+  // differs between brands.
+  if(!fort || !fort.tsp || !fort.per || !fortF || !fortF.stdDilution || !fortF.kcal) return null;
   const TSP_G = 2.5; // 1 level metric teaspoon of infant formula ≈ 2.5g
   const kcalPerG = fortF.kcal      / fortF.stdDilution;   // per g of THIS formula's powder
   const protPerG = (fortF.protein||0) / fortF.stdDilution;
   const fatPerG  = (fortF.fat||0)     / fortF.stdDilution;
   const choPerG  = (fortF.cho||0)     / fortF.stdDilution;
-  // Powder (g) to add per 100ml EBM to reach the target (additive)
-  const powderGPer100ml = (targetKcal100ml - 67) / kcalPerG;
+  // Powder (g) the recipe puts into each 100ml EBM: 1 tsp/100ml = 2.5g · 1 tsp/80ml = 3.1g ·
+  // 2 tsp/100ml = 5g · 2 tsp/80ml = 6.25g (the "%" figures on the RCH reckoner)
+  const powderGPer100ml = fort.tsp * TSP_G / fort.per * 100;
   const tspPer100ml = powderGPer100ml / TSP_G;
-  // EBM volume that corresponds to exactly 1 level tsp (RCH-style "1 tsp per X ml" recipe)
-  const mlPerTsp = Math.round(TSP_G / powderGPer100ml * 100);
-  // Additive combined nutrition per 100ml at the exact target dose (= RCH template)
   const actualKcal = Math.round((67  + kcalPerG*powderGPer100ml) * 10)/10;
   const actualProt = Math.round((EBM_REF.protein + protPerG*powderGPer100ml) * 100)/100;
   const actualFat  = Math.round((EBM_REF.fat     + fatPerG *powderGPer100ml) * 100)/100;
   const actualCho  = Math.round((EBM_REF.cho     + choPerG *powderGPer100ml) * 100)/100;
   return { TSP_G, kcalPerG, protPerG, fatPerG, choPerG, powderGPer100ml,
-           tspPer100ml, mlPerTsp, actualKcal, actualProt, actualFat, actualCho };
+           tspPer100ml, actualKcal, actualProt, actualFat, actualCho };
+}
+
+// Per-100ml figures of the fortified EBM as currently set: worked out for the chosen powder,
+// or the RCH reckoner figure for an average formula until one is chosen.
+function ebmFortEff() {
+  const fort = EBM_FORT[ebmFortLevel] || EBM_FORT.std;
+  const key = document.getElementById('ebmFortFormula')?.value;
+  const fortF = key ? FORMULAS.paediatric.formulas[key] : null;
+  const calc = calcEBMFortification(fort, fortF);
+  return calc
+    ? { fort, fortF, calc, kcal:calc.actualKcal, protein:calc.actualProt, fat:calc.actualFat, cho:calc.actualCho }
+    : { fort, fortF, calc:null, kcal:fort.kcal, protein:fort.protein, fat:fort.fat, cho:fort.cho };
+}
+
+// Turns "V ml feeds, F times a day" into a whole-teaspoon mix, the way the RCH worked
+// answers do it: teaspoons stay whole and the MILK volume is fitted to them. A feed size
+// that does not take a whole teaspoon is mixed as a batch and divided (100ml bottles at
+// 1 tsp/80ml → 5 tsp into 400ml, divided into 4). No breast milk is ever made in excess.
+//   batch = the smallest number of feeds that takes a whole number of teaspoons
+//   day   = the whole day's milk; if that is not a whole number of teaspoons it is rounded
+//           (a tie goes DOWN) and the strength it really gives is reported
+function ebmFortPlan(fort, fortF, vol, freq) {
+  if(!fort || !fort.tsp || !fort.per || !(vol > 0)) return null;
+  const TSP_G = 2.5;
+  const calc = calcEBMFortification(fort, fortF);
+  const kcalPerG = calc ? calc.kcalPerG : 13.1 / TSP_G;   // no powder chosen → RCH average Stage 1 teaspoon (55 kJ)
+  const recipeKcal = calc ? calc.actualKcal : fort.kcal;
+  const tspFor = ml => fort.tsp * ml / fort.per;
+  const whole = x => x > 0.999 && Math.abs(x - Math.round(x)) < 0.001;
+  const mk = (feeds, exactTsp) => {
+    const ml = Math.round(feeds * vol * 10) / 10;
+    const down = Math.floor(exactTsp + 0.001);
+    const tsp = whole(exactTsp) ? Math.round(exactTsp) : ((exactTsp - down) > 0.5 ? down + 1 : down);
+    const kcal = Math.round((67 + kcalPerG * tsp * TSP_G / ml * 100) * 10) / 10;
+    return { feeds, ml, tsp, grams: Math.round(tsp * TSP_G * 10) / 10, exact: whole(exactTsp),
+             exactTsp: Math.round(exactTsp * 100) / 100, exactG: Math.round(exactTsp * TSP_G * 10) / 10,
+             kcal, offPct: Math.round((kcal - recipeKcal) / recipeKcal * 100) };
+  };
+  const n = (freq && freq >= 1) ? Math.round(freq) : 0;
+  let batch = null;
+  for(let k = 1; k <= (n || 12); k++) {
+    const t = tspFor(k * vol);
+    if(whole(t)) { batch = mk(k, t); break; }
+  }
+  const day = n ? mk(n, tspFor(n * vol)) : null;
+  return { fort, calc, recipeKcal, batch, day, vol, feedsPerDay:n, minMl: fort.per / fort.tsp };
+}
+// The plan as plain lines (planning box, fortification panel, clinical note).
+function ebmFortPlanLines(fort, fortF, vol, freq) {
+  const p = ebmFortPlan(fort, fortF, vol, freq);
+  if(!p) return [];
+  const name = fortF ? fortF.name : 'formula powder';
+  const fw = k => k === 1 ? `1 feed of ${vol}ml` : `${k} feeds of ${vol}ml`;
+  const L = [];
+  if(p.batch && p.batch.feeds === 1) {
+    L.push(`Each feed: ${p.batch.tsp} level tsp (${p.batch.grams}g) ${name} into ${vol}ml EBM`);
+  } else if(p.batch) {
+    L.push(`Smallest mix: ${p.batch.tsp} level tsp (${p.batch.grams}g) ${name} into ${p.batch.ml}ml EBM → ${fw(p.batch.feeds)}`);
+  }
+  if(p.day && p.day.exact) {
+    if(!p.batch || p.day.feeds !== p.batch.feeds) L.push(`Whole day: ${p.day.tsp} level tsp (${p.day.grams}g) into ${p.day.ml}ml EBM → ${fw(p.day.feeds)}`);
+  } else if(p.day) {
+    if(p.day.tsp < 1) {
+      L.push(`⚠ Too little milk for a whole teaspoon: ${p.day.ml}ml a day needs only ${p.day.exactTsp} tsp (${p.day.exactG}g). This recipe needs ${p.minMl}ml EBM for each teaspoon — weigh the powder instead.`);
+    } else {
+      L.push(`Whole day (teaspoons rounded): ${p.day.tsp} level tsp (${p.day.grams}g) into ${p.day.ml}ml EBM → ${fw(p.day.feeds)}`);
+      L.push(`gives about ${p.day.kcal} kcal/100ml — exact amount is ${p.day.exactTsp} tsp (${p.day.exactG}g by weight)`);
+      if(p.day.offPct >= 5) L.push(`⚠ About ${p.day.offPct}% stronger than the recipe (${p.recipeKcal} kcal/100ml) — weigh the powder, or change the feed volume.`);
+      else if(p.day.offPct <= -5) L.push(`● About ${-p.day.offPct}% weaker than the recipe (${p.recipeKcal} kcal/100ml) — weigh the powder, or change the feed volume.`);
+    }
+  } else if(!p.batch) {
+    L.push(`${vol}ml feeds do not come to a whole teaspoon — enter the feeds per day to get a mix for the day.`);
+  }
+  return L;
 }
 
 function updateEBMFortInfo() {
@@ -2623,58 +2884,48 @@ function updateEBMFortInfo() {
   const vol = useCase===2
     ? (parseFloat(document.getElementById('uc2-vol')?.value) || null)
     : (parseFloat(document.getElementById('volPerFeed')?.value) || null);
+  const freq = useCase===2
+    ? (parseFloat(document.getElementById('uc2-freq')?.value) || null)
+    : (parseFloat(document.getElementById('feedsPerDay')?.value) || null);
 
   let html = '';
+  const recipeHead = `<div style="font-weight:700;margin-bottom:.3rem">Recipe: ${fort.tsp} level tsp (${fort.tsp*2.5}g) ${fortName} per ${fort.per}ml EBM</div>`;
+  const levelNote = fort.rch ? 'Standard fortification level used at RCH.' : 'From the RCH fortification ready reckoner.';
+  const planHtml = () => {
+    if(!vol) return '';
+    const pl = ebmFortPlanLines(fort, fortF, vol, freq);
+    if(!pl.length) return '';
+    return `<br><br><strong>For ${vol}ml feeds${freq ? ` × ${freq}/day` : ''}:</strong><br>`
+      + pl.map(l => `&nbsp;• ${l}`).join('<br>')
+      + `<br><span style="font-size:.7rem;color:var(--muted)">Whole teaspoons only. No breast milk is discarded — a feed size that does not take a whole teaspoon is mixed as a batch and divided.</span>`;
+  };
 
   if(fortF) {
-    // RCH additive model: how much powder to ADD to EBM to reach the target density
-    const calc = calcEBMFortification(fort.kcal, fortF);
+    // What this whole-teaspoon recipe delivers with the chosen powder
+    const calc = calcEBMFortification(fort, fortF);
     if(calc) {
-      const gp100  = Math.round(calc.powderGPer100ml * 100)/100;
-      const tsp100 = Math.round(calc.tspPer100ml * 10)/10;
-      html += `<div style="font-weight:700;margin-bottom:.3rem">To reach ${fort.kcal} kcal/100ml (RCH additive method):</div>`;
-      html += `Add <strong>${gp100}g ${fortName}</strong> (<strong>≈${tsp100} level tsp</strong>) per <strong>100ml EBM</strong>`;
-      html += `<br><span style="font-size:.72rem;color:var(--muted)">RCH standardised recipe: <strong>${fort.tsp} level tsp per 80ml EBM</strong> (any standard infant formula). Exact for ${fortName}: 1 tsp (${calc.TSP_G}g) per ${calc.mlPerTsp}ml EBM. 1 metric tsp ≈ ${calc.TSP_G}g.</span>`;
+      html += recipeHead;
+      html += `Gives about <strong>${calc.actualKcal} kcal/100ml</strong> with ${fortName}`;
+      html += `<br><span style="font-size:.72rem;color:var(--muted)">${levelNote} Reckoner figure for an average Stage 1 formula: ${fort.kcal} kcal/100ml. 1 metric tsp = 5ml measure ≈ ${calc.TSP_G}g powder.</span>`;
       html += `<br><br>`;
       html += `<div style="font-weight:700;margin-bottom:.2rem">Combined nutrition per 100ml:</div>`;
       html += `EBM + ${fortName} provides:<br>`;
       html += `<strong>${calc.actualKcal} kcal · ${calc.actualProt}g protein · ${calc.actualFat}g fat · ${calc.actualCho}g CHO</strong> per 100ml`;
+      html += planHtml();
 
-      // Feed-specific instruction (per-formula, scaled to this feed volume)
-      if(vol) {
-        const feedPowderExact = calc.powderGPer100ml * vol/100;          // g for this volume
-        let feedTsp = Math.round(feedPowderExact / calc.TSP_G * 2) / 2;  // round to 0.5 tsp
-        if(feedTsp < 0.5) feedTsp = 0.5;                                  // never less than 1/2 tsp
-        const feedPowderG = Math.round(feedTsp * calc.TSP_G * 10)/10;    // practical g delivered
-        const feedTspStr = feedTsp===Math.round(feedTsp)?String(feedTsp):feedTsp.toFixed(1);
-        const deliveredKcal = Math.round((67 + calc.kcalPerG * feedPowderG/vol*100) * 10)/10;
-        const gExactStr = Math.round(feedPowderExact*10)/10;
-        html += `<br><br><strong>For a ${vol}ml feed:</strong><br>`;
-        html += `&nbsp;• Measure <strong>${vol}ml EBM</strong><br>`;
-        html += `&nbsp;• Add <strong>${feedTspStr} level tsp (${feedPowderG}g)</strong> ${fortName} <span style="font-size:.7rem;color:var(--muted)">(exact target ${gExactStr}g)</span><br>`;
-        html += `&nbsp;• Mix well → delivers approx. <strong>${deliveredKcal} kcal/100ml</strong>`;
-      }
-
-      // Shaw fortification limits. Fortified EBM is an infant feed and the calculator no
-      // longer asks for age, so both infant bands are shown rather than guessing one.
+      // Fortification limits: the age band chosen in Step 1, or both infant bands if none chosen.
+      const bandNow = currentAgeBand();
       html += `<br><br><div style="font-weight:700;margin-bottom:.2rem">Fortification limits (Shaw, 2015):</div>`;
-      ['0-6m','6-12m'].forEach(limKey => {
-        const lim = SAFETY[limKey];
-        const protPct = Math.round(calc.actualProt * 4 / calc.actualKcal * 100);
-        const protOk = protPct>=lim.protPctMin && protPct<=lim.protPctMax;
-        const choOk  = calc.actualCho>=lim.choMin && calc.actualCho<=lim.choMax;
-        const fatRangeE = lim.fatMin?`${lim.fatMin}–${lim.fatMax}g`:`≤${lim.fatMax}g`;
-        const fatOkE = lim.fatMin?(calc.actualFat>=lim.fatMin&&calc.actualFat<=lim.fatMax):calc.actualFat<=lim.fatMax;
-        const col = ok => ok ? 'color:#166534' : 'color:#9f1239';
-        html += `<div><span style="color:var(--muted)">${lim.label}:</span> `
-          + `<span style="${col(protOk)}">Protein: ${protPct}% [${lim.protPctMin}–${lim.protPctMax}%] ${protOk?'✓':'⚠'}</span> &nbsp;`
-          + `<span style="${col(choOk)}">CHO: ${calc.actualCho}g [${lim.choMin}–${lim.choMax}g] ${choOk?'✓':'⚠'}</span> &nbsp;`
-          + `<span style="${col(fatOkE)}">Fat: ${calc.actualFat}g [${fatRangeE}] ${fatOkE?'✓':'⚠'}</span></div>`;
+      (bandNow ? [bandNow] : ['0-6m','6-12m']).forEach(limKey => {
+        html += limitsInlineHtml(checkLimits({ kcal:calc.actualKcal, protein:calc.actualProt, fat:calc.actualFat, cho:calc.actualCho }, limKey));
       });
+      if(!bandNow) html += `<div style="font-size:.7rem;color:var(--muted)">Choose an age band in Step 1 to check one band.</div>`;
     }
   } else {
-    html = `<strong>${fort.kcal} kcal/100ml target</strong><br>`;
-    html += `Select a formula powder above to see the fortification calculation.`;
+    html = recipeHead;
+    html += `About <strong>${fort.kcal} kcal/100ml</strong> with an average Stage 1 formula. ${levelNote}<br>`;
+    html += `Select a formula powder above for the exact figures and the limits check.`;
+    html += planHtml();
   }
 
   infoBox.classList.remove('section-hidden');
@@ -2749,7 +3000,7 @@ function _calculate() {
   const weight = parseFloat(document.getElementById('weight').value) || null;
   const targetKcal = parseFloat(document.getElementById('targetKcal').value) || null;
   const targetProt = parseFloat(document.getElementById('targetProt').value) || null;
-  const ageGroup = document.getElementById('ageGroup')?.value || '';
+  const ageGroup = currentAgeBand();   // '' when not chosen or adult
 
   // Get route and vol/freq from the correct use case section
   let route, volPerFeed, feedsPerDay;
@@ -2892,7 +3143,7 @@ function _calculate() {
     const fort = EBM_FORT[ebmFortLevel];
     const fortKey = document.getElementById('ebmFortFormula').value;
     const fortF = fortKey ? FORMULAS.paediatric.formulas[fortKey] : null;
-    const fortCalc = (fort.tsp > 0 && fortF) ? calcEBMFortification(fort.kcal, fortF) : null;
+    const fortCalc = (fort.tsp > 0 && fortF) ? calcEBMFortification(fort, fortF) : null;
     // Use calculated combined nutrition if available, else fall back to preset
     const effFort = fortCalc ? {
       kcal: fortCalc.actualKcal, protein: fortCalc.actualProt,
@@ -3012,24 +3263,15 @@ function renderResults(r, targetKcal, targetProt, ageGroup, weight) {
   // Safety flags for paeds
   const flags = document.getElementById('safety-flags');
   flags.innerHTML = '';
-  if(patientType==='paeds' && ageGroup && !r.mixed && !r.multi) {
-    const limKey = ageGroup==='0-6m'||ageGroup==='preterm'?'0-6m':ageGroup==='6-12m'?'6-12m':ageGroup==='1-2y'?'1-2y':'older';
-    const lim = SAFETY[limKey];
-    if(lim && r.kcalPer100) {
-      const protPct = Math.round(r.protPer100 * 4 / r.kcalPer100 * 100);
-      let safeHtml = '<div style="margin-top:.5rem;font-size:.76rem"><div style="font-weight:700;color:var(--muted);margin-bottom:.3rem;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em">Fortification Limits (Shaw, 2015) — ' + lim.label + '</div>';
-      const protOk = protPct>=lim.protPctMin && protPct<=lim.protPctMax;
-      const choOk = r.choPer100 >= lim.choMin && r.choPer100 <= lim.choMax;
-      const fatOk = r.fatPer100 <= lim.fatMax;
-      safeHtml += `<div class="flag ${protOk?'ok':'bad'}">Protein: ${protPct}% energy &nbsp;[limit: ${lim.protPctMin}–${lim.protPctMax}%] ${protOk?'✓':'⚠ Outside range'}</div>`;
-      safeHtml += `<div class="flag ${choOk?'ok':'bad'}">CHO: ${r.choPer100}g/100ml &nbsp;[limit: ${lim.choMin}–${lim.choMax}g/100ml] ${choOk?'✓':'⚠ Outside range'}</div>`;
-      const fatRange = lim.fatMin ? `${lim.fatMin}–${lim.fatMax}g/100ml` : `≤${lim.fatMax}g/100ml`;
-      const fatInRange = lim.fatMin ? (r.fatPer100>=lim.fatMin && r.fatPer100<=lim.fatMax) : r.fatPer100<=lim.fatMax;
-      safeHtml += `<div class="flag ${fatInRange?'ok':'bad'}">Fat: ${r.fatPer100}g/100ml &nbsp;[limit: ${fatRange}] ${fatInRange?'✓':'⚠ Outside range'}</div>`;
-      safeHtml += '</div>';
-      flags.innerHTML = safeHtml;
+  if(patientType==='paeds' && r.kcalPer100 && !r.mixed && !r.multi && !r.scoopBased) {
+    if(ageGroup) {
+      flags.innerHTML = limitsFlagsHtml(checkLimits({ kcal:r.kcalPer100, protein:r.protPer100, fat:r.fatPer100, cho:r.choPer100 }, ageGroup));
+    } else {
+      flags.innerHTML = '<div class="flag warn-f">Fortification limits not checked — choose an age band in Step 1.</div>';
     }
   }
+  // Protein per kg — infants only, on the day's total protein from every feed
+  flags.innerHTML += proteinKgFlagHtml(proteinKgCheck(r.protDay, weight, ageGroup));
 
   document.getElementById('recipe-display').innerHTML = '';
 }
@@ -3044,7 +3286,8 @@ function buildFormulaFeedDesc(f, vol, freq, route) {
 function buildEBMFortDesc(fort, fortF, vol, freq, route) {
   if(fort.tsp===0) return `EBM ${vol}ml ×${freq}/day via ${route}`;
   const fortName = fortF ? fortF.name : 'formula powder';
-  return `EBM fortified with ${fort.tsp} tsp ${fortName}/80ml EBM (${fort.kcal} kcal/100ml) · ${vol}ml ×${freq}/day via ${route}`;
+  const calc = calcEBMFortification(fort, fortF);
+  return `EBM fortified with ${fort.tsp} tsp ${fortName} per ${fort.per}ml EBM (${calc ? calc.actualKcal : fort.kcal} kcal/100ml) · ${vol}ml ×${freq}/day via ${route}`;
 }
 
 function buildMixedDesc(ebmVol, ebmFreq, formulaF, fVol, fFreq, route) {
@@ -3068,35 +3311,38 @@ function buildPrepInstructions(f, vol, freq, route, concLevel, fortLevel, fortF)
       lines.push(`  Use ${vol}ml expressed breast milk — no fortification.`);
     } else {
       const fortName = fortF ? fortF.name : 'formula powder';
-      const calc = fortF ? calcEBMFortification(fort.kcal, fortF) : null;
-      lines.push('PREPARATION (per feed):');
-      if(calc) {
-        // RCH additive model — measure the feed volume of EBM, add powder on top
-        const feedPowderExact = calc.powderGPer100ml * vol/100;
-        let feedTsp = Math.round(feedPowderExact / calc.TSP_G * 2) / 2;
-        if(feedTsp < 0.5) feedTsp = 0.5;
-        const feedTspStr = feedTsp===Math.round(feedTsp)?String(feedTsp):feedTsp.toFixed(1);
-        const feedPowderG = Math.round(feedTsp * calc.TSP_G * 10)/10;
-        const deliveredKcal = Math.round((67 + calc.kcalPerG * feedPowderG/vol*100) * 10)/10;
-        lines.push(`  TO MAKE ${vol}ml FORTIFIED EBM (target ${calc.actualKcal} kcal/100ml):`);
-        lines.push(`  1. Measure ${vol}ml expressed breast milk`);
-        lines.push(`  2. Add ${feedTspStr} level tsp (${feedPowderG}g) ${fortName}  [exact target ${Math.round(feedPowderExact*10)/10}g]`);
-        lines.push(`  3. Mix gently until fully dissolved`);
-        lines.push(`  4. Feed immediately or refrigerate`);
+      const calc = calcEBMFortification(fort, fortF);
+      const plan = ebmFortPlan(fort, fortF, vol, freq);
+      // RCH method: whole level teaspoons, milk volume fitted to the teaspoons, no EBM discarded
+      lines.push('PREPARATION — fortified EBM (RCH method, whole teaspoons):');
+      lines.push(`  Recipe: ${fort.tsp} level tsp (${fort.tsp*2.5}g) ${fortName} per ${fort.per}ml EBM${fort.rch ? '  [RCH standard level]' : ''}`);
+      const use = plan ? (plan.batch || (plan.day && plan.day.tsp >= 1 ? plan.day : null)) : null;
+      if(use) {
         lines.push('');
-        lines.push(`  Target per 100ml:    ${calc.actualKcal} kcal · ${calc.actualProt}g protein · ${calc.actualFat}g fat · ${calc.actualCho}g CHO`);
-        lines.push(`  Delivered (rounded): approx. ${deliveredKcal} kcal/100ml`);
-        lines.push(`  RCH standardised recipe: ${fort.tsp} level tsp per 80ml EBM  (exact for ${fortName}: 1 tsp (${calc.TSP_G}g) per ${calc.mlPerTsp}ml)`);
-      } else {
-        const tspExact = fort.tsp * (vol/80);
-        const tspP = Math.round(tspExact*2)/2;
-        const tspStr = tspP===Math.round(tspP)?String(tspP):tspP.toFixed(1);
-        const ebmVol = Math.round(vol);
-        lines.push(`  TO MAKE ${vol}ml FORTIFIED EBM:`);
-        lines.push(`  1. Measure ${ebmVol}ml EBM`);
-        lines.push(`  2. Add ${tspStr} level tsp formula powder`);
+        lines.push(use.feeds === 1 ? `  TO MAKE ONE ${vol}ml FEED:` : `  TO MAKE ${use.feeds} FEEDS OF ${vol}ml:`);
+        lines.push(`  1. Measure ${use.ml}ml expressed breast milk`);
+        lines.push(`  2. Add ${use.tsp} level teaspoon${use.tsp!==1?'s':''} (${use.grams}g) ${fortName}`);
         lines.push(`  3. Mix gently until fully dissolved`);
+        lines.push(use.feeds === 1
+          ? `  4. Feed straight away, or refrigerate (see STORAGE)`
+          : `  4. Pour into ${use.feeds} feeds of ${vol}ml. Use one now and refrigerate the rest (see STORAGE)`);
+        if(!use.exact) {
+          lines.push(`  Teaspoons rounded from ${use.exactTsp}: this gives about ${use.kcal} kcal/100ml. Exact amount by weight: ${use.exactG}g.`);
+          if(use.offPct >= 5) lines.push(`  ⚠ About ${use.offPct}% stronger than the recipe — weigh the powder, or change the feed volume.`);
+          else if(use.offPct <= -5) lines.push(`  ● About ${-use.offPct}% weaker than the recipe — weigh the powder, or change the feed volume.`);
+        }
+        if(plan.day && plan.day.exact && plan.day.feeds !== use.feeds) {
+          lines.push(`  Whole day (${plan.day.feeds} feeds): ${plan.day.tsp} level teaspoons (${plan.day.grams}g) into ${plan.day.ml}ml EBM.`);
+        }
+      } else if(plan && plan.day) {
+        lines.push(`  ⚠ Too little milk for a whole teaspoon: ${plan.day.ml}ml a day needs only ${plan.day.exactTsp} tsp (${plan.day.exactG}g).`);
+        lines.push(`    This recipe needs ${plan.minMl}ml EBM for each teaspoon — weigh the powder instead.`);
       }
+      lines.push('');
+      if(calc) lines.push(`  Per 100ml: ${calc.actualKcal} kcal · ${calc.actualProt}g protein · ${calc.actualFat}g fat · ${calc.actualCho}g CHO`);
+      else lines.push(`  Per 100ml: about ${fort.kcal} kcal (average Stage 1 formula)`);
+      lines.push('  Use a 5ml metric measuring teaspoon, levelled off. Whole teaspoons only.');
+      lines.push('  Do not discard breast milk — mix only the amounts above.');
     }
     lines.push('');
     lines.push('  Thaw EBM overnight in refrigerator or warm in bowl of warm water.');
@@ -3112,17 +3358,20 @@ function buildPrepInstructions(f, vol, freq, route, concLevel, fortLevel, fortF)
         lines.push(`  Use ${vol}ml per feed (discard remainder promptly).`);
       }
     } else if(f.scoopG && f.stdWaterPerScoop) {
-      // Shared recipe (prepFor): scoops to the nearest ½, water at the right ratio for this strength
+      // Shared recipe (prepFor): whole scoops rounded up, water at the right ratio for this strength
       const p = prepFor(f, vol);
       if(p) {
         if(p.factor !== 1) lines.push(`  CONCENTRATED formula — ×${p.factor} (${Math.round(f.kcal)} kcal/100ml):`);
         lines.push(`  Add ${p.label} level scoop${p.scoops!==1?'s':''} (${p.grams}g powder)`);
         lines.push(`  to ${p.water}ml previously boiled cooled water.`);
-        lines.push(`  Mix well → makes approx. ${vol}ml.`);
+        lines.push(`  Mix well → makes about ${p.makes}ml.`);
+        if(p.discard) lines.push(`  Give ${p.give}ml and discard the rest (about ${p.discard}ml).`);
         if(p.factor !== 1) lines.push(`  (Standard recipe is 1 scoop per ${f.stdWaterPerScoop}ml water; this uses 1 per ${Math.round(p.waterPerScoop)}ml — RCH method: ${f.stdWaterPerScoop}ml ÷ ${p.factor}.)`);
       }
       lines.push('  Always add powder to water, not water to powder.');
-      lines.push('  Use level scoops — do not pack or heap.');
+      lines.push(patientType === 'adult'
+        ? '  Use level scoops — do not pack or heap.'
+        : '  Use whole level scoops — do not pack, heap or use part-scoops.');
     }
   }
   else if(feedType === 'mixed') {
@@ -3130,7 +3379,7 @@ function buildPrepInstructions(f, vol, freq, route, concLevel, fortLevel, fortF)
     lines.push('  EBM feeds: use expressed breast milk as per usual method.');
     if(mixedFormula && mixedFormula.scoopG) {
       const p = prepFor(mixedFormula, r_global_vol);
-      if(p) lines.push(`  Formula feeds: ${p.label} level scoop${p.scoops!==1?'s':''} + ${p.water}ml water → ${r_global_vol}ml.`);
+      if(p) lines.push(`  Formula feeds: ${prepText(p)}.`);
     }
   }
 
@@ -3207,7 +3456,7 @@ function _prepStr(f, vol) {
   if(!f||!vol) return '';
   if(f.type==='sachet'&&f.sachetG&&f.sachetVolume){ const n=vol/f.sachetVolume; const nL=n===Math.round(n)?n:n.toFixed(1); return `${nL} sachet${n!==1?'s':''} + ${Math.round(n*f.sachetWater)}ml water = ${Math.round(vol)}ml per feed`; }
   const p = prepFor(f, vol); if(!p) return '';
-  return `${p.label} scoop${p.scoops!==1?'s':''} + ${p.water}ml water = ${Math.round(vol)}ml per feed`;
+  return prepText(p, {level:false});
 }
 function _conciseTail(r, ctx) {
   const fd=getFluidData(); const { targetKcal, targetProt, weight }=ctx; const out=[];
@@ -3227,6 +3476,12 @@ function _conciseTail(r, ctx) {
   let fl=`Total fluid ${totalFluid}ml/day (${parts.join(' + ')})`;
   if(fd.fluidTarget) fl+=` - ${Math.round(totalFluid/fd.fluidTarget*100)}% EFR`;
   out.push('  '+fl);
+  if(patientType==='paeds' && ctx.ageGroup && r.kcalPer100 && !r.scoopBased) {
+    const chk = checkLimits({ kcal:r.kcalPer100, protein:r.protPer100, fat:r.fatPer100, cho:r.choPer100 }, ctx.ageGroup);
+    if(chk && chk.anyBad) out.push(`  ⚠ Over fortification limit (${chk.lim.label}): ` + chk.items.filter(i=>i.state==='bad').map(i=>`${i.name} ${i.value} [limit ${i.limit}]`).join('; '));
+  }
+  const pk = proteinKgCheck(r.protDay, weight, ctx.ageGroup);
+  if(pk && pk.over) out.push(`  ⚠ Protein ${pk.text} - at or above ${PROTEIN_KG_LIMIT} g/kg/day (aim under ${PROTEIN_KG_LIMIT} in infants)`);
   return out;
 }
 // ── Editable feed schedule: assign which feed goes at which time ───────────────
@@ -3396,7 +3651,13 @@ function buildConciseNote(r, ctx) {
     if(!_supportMode()){ const b = r.scoopBased ? `${r.scoopsPerFeed} scoops/feed` : _scoopsBracket(f,vol); if(b) nameBracket=` (${b})`; }
     if(_supportMode()){ const p=_prepStr(f,vol); if(p) prepLine=`  prep: ${p}`; }
   } else if(feedType==='ebm'){ feedName='EBM';
-  } else if(feedType==='ebmfort'){ const fk=document.getElementById('ebmFortFormula')?.value; const ff=fk?FORMULAS.paediatric.formulas[fk]:null; feedName=`fortified EBM${ff?' + '+ff.name:''}`;
+  } else if(feedType==='ebmfort'){
+    const e=ebmFortEff(); feedName=`fortified EBM${e.fortF?' + '+e.fortF.name:''}`;
+    if(e.fort.tsp){
+      feedName+=` (${e.fort.tsp} tsp per ${e.fort.per}ml, ${e.kcal} kcal/100ml)`;
+      // Concise note: the one mix to make (plus what it really gives, if teaspoons had to be rounded)
+      if(_supportMode()){ const pl=ebmFortPlanLines(e.fort,e.fortF,vol,freq); if(pl.length) prepLine=`  prep: ${pl[0]}` + ((/rounded/.test(pl[0]) && pl[1]) ? `; ${pl[1]}` : ''); }
+    }
   } else if(feedType==='mixed'){ feedName=`EBM + ${mixedFormula?mixedFormula.name:'formula'}`; }
 
   if(feedType==='mixed' && r.mixed){
@@ -3458,16 +3719,13 @@ function renderNotesOutput(r, targetKcal, targetProt, weight, ageGroup, route, v
     if(fort.tsp===0) {
       lines.push('Feed:     Expressed Breast Milk (EBM) — plain');
     } else {
-      const calcN = fortFN ? calcEBMFortification(fort.kcal, fortFN) : null;
+      const calcN = calcEBMFortification(fort, fortFN);
       lines.push(`Feed:     Fortified EBM + ${fortNameN}`);
+      lines.push(`          Recipe: ${fort.tsp} level tsp (${fort.tsp*2.5}g) ${fortNameN} per ${fort.per}ml EBM (RCH${fort.rch ? ' standard level' : ' ready reckoner'})`);
       if(calcN) {
-        const gp100N = Math.round(calcN.powderGPer100ml*100)/100;
-        const tsp100N = Math.round(calcN.tspPer100ml*10)/10;
-        lines.push(`          Target: ${fort.kcal} kcal/100ml (RCH additive)`);
-        lines.push(`          Add ${gp100N}g (≈${tsp100N} tsp) ${fortNameN} per 100ml EBM  |  RCH standard recipe: ${fort.tsp} tsp per 80ml EBM`);
         lines.push(`          Combined: ${calcN.actualKcal} kcal · ${calcN.actualProt}g protein · ${calcN.actualFat}g fat · ${calcN.actualCho}g CHO per 100ml`);
       } else {
-        lines.push(`          ${fort.tsp} tsp per 80ml EBM → approx. ${fort.kcal} kcal/100ml`);
+        lines.push(`          About ${fort.kcal} kcal/100ml with an average Stage 1 formula`);
       }
     }
   } else if(feedType==='mixed') {
@@ -3592,26 +3850,24 @@ function renderNotesOutput(r, targetKcal, targetProt, weight, ageGroup, route, v
     }
   }
 
-  // UC2 paeds: add fortification limits table from Shaw 2015
-  if(useCase===2 && isPaeds && ageGroup) {
-    const limKey = ageGroup==='0-6m'||ageGroup==='preterm'?'0-6m':ageGroup==='6-12m'?'6-12m':ageGroup==='1-2y'?'1-2y':'older';
-    const lim = SAFETY[limKey];
-    if(lim && r.kcalPer100) {
-      const protPct = Math.round(r.protPer100 * 4 / r.kcalPer100 * 100);
-      const protOk = protPct>=lim.protPctMin && protPct<=lim.protPctMax;
-      const choOk = r.choPer100>=lim.choMin && r.choPer100<=lim.choMax;
-      const fatOk = lim.fatMin ? (r.fatPer100>=lim.fatMin && r.fatPer100<=lim.fatMax) : r.fatPer100<=lim.fatMax;
+  // Paeds: fortification limits for the chosen age band. Always listed when planning
+  // support; when estimating intake they are listed only if something is over a limit.
+  if(isPaeds && ageGroup && r.kcalPer100 && !r.scoopBased) {
+    const chk = checkLimits({ kcal:r.kcalPer100, protein:r.protPer100, fat:r.fatPer100, cho:r.choPer100 }, ageGroup);
+    if(chk && (useCase===2 || chk.anyBad)) {
       lines.push('');
-      lines.push(`Fortification limits (Shaw, 2015) — ${lim.label}:`);
-      lines.push(`  Protein:  ${protPct}% energy  [${lim.protPctMin}–${lim.protPctMax}%]  ${protOk?'✓':'⚠'}`);
-      lines.push(`  CHO:      ${r.choPer100}g/100ml  [${lim.choMin}–${lim.choMax}g/100ml]  ${choOk?'✓':'⚠'}`);
-      const fatRangeN = lim.fatMin ? `${lim.fatMin}–${lim.fatMax}g/100ml` : `≤${lim.fatMax}g/100ml`;
-      const fatOkN = lim.fatMin ? (r.fatPer100>=lim.fatMin && r.fatPer100<=lim.fatMax) : r.fatPer100<=lim.fatMax;
-      lines.push(`  Fat:      ${r.fatPer100}g/100ml  [${fatRangeN}]  ${fatOkN?'✓':'⚠'}`);
+      limitsLines(chk).forEach(l => lines.push(l));
       if(formulaConc && formulaConc!=='std') {
         lines.push(`  ⚠ Concentrated formula — introduce gradually and monitor tolerance.`);
       }
     }
+  }
+  // Infants: protein per kg. Always listed when planning support; when estimating intake
+  // it is listed only if it is at or above the limit.
+  if(isPaeds) {
+    const pk = proteinKgCheck(r.protDay, weight, ageGroup);
+    const pkLine = (pk && (useCase===2 || pk.over)) ? proteinKgLine(pk) : '';
+    if(pkLine) { lines.push(''); lines.push(pkLine); }
   }
 
   // UC2 tube-fed: remaining fluid note (flushes already counted in fluid line above)
@@ -3717,7 +3973,7 @@ function renderBTFNotes(r, targetKcal, targetProt, weight, route) {
     if(bp) {
       lines.push('PREPARATION (per formula feed):');
       lines.push(`Add ${bp.label} level scoop${bp.scoops!==1?'s':''} (${bp.grams}g) to ${bp.water}ml water.`);
-      lines.push(`Mix well → makes approx. ${fVol}ml. Use level scoops, do not pack or heap.`);
+      lines.push(`Mix well → makes about ${bp.makes}ml.${bp.discard ? ` Give ${bp.give}ml and discard the rest (about ${bp.discard}ml).` : ''} Use level scoops, do not pack or heap.`);
       lines.push('');
     }
 
@@ -4219,6 +4475,8 @@ function renderMultiNotes(r, targetKcal, targetProt, weight, ageGroup, route) {
   if(r.naDay) s += `Sodium:  ${r.naDay}mg/day\n`;
   if(r.kDay) s += `Potassium: ${r.kDay}mg/day\n`;
   if(weight) s += `\nPer kg:  ${(r.kcalDay/weight).toFixed(1)} kcal/kg/day · ${(r.protDay/weight).toFixed(2)} g protein/kg/day\n`;
+  const pkM = proteinKgCheck(r.protDay, weight, ageGroup);
+  if(pkM && !pkM.noWeight) s += proteinKgLine(pkM) + '\n';
   if(targetKcal) s += `Energy:  ${Math.round(r.kcalDay/targetKcal*100)}% of ${targetKcal} kcal target\n`;
   if(targetProt) s += `Protein: ${Math.round(r.protDay/targetProt*100)}% of ${targetProt}g target\n`;
   const fd = getFluidData();
