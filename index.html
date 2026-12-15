@@ -344,7 +344,7 @@ select:focus,input:focus{border-color:var(--accent)}
       <div class="settings-section">
         <div class="settings-section-title">How it works</div>
         <div style="font-size:.85rem;line-height:1.6;color:var(--muted)">
-          <strong>1.</strong> Enter the patient — weight &amp; age (Step 1), and daily targets if you have them.<br>
+          <strong>1.</strong> Enter the patient — weight (Step 1), and daily targets if you have them.<br>
           <strong>2.</strong> Choose the feed &amp; formula (Step 2). In Step 3 pick <strong>Estimate current intake</strong> or <strong>Calculate Nutrition Support</strong>.<br>
           <strong>3.</strong> Add fluids/flushes (Step 4) if tube-fed, then <strong>Calculate</strong>.
         </div>
@@ -710,7 +710,7 @@ select:focus,input:focus{border-color:var(--accent)}
     </select>
 
     <!-- Input method toggle -->
-    <div style="margin-top:.7rem;margin-bottom:.5rem">
+    <div id="im-toggle" style="margin-top:.7rem;margin-bottom:.5rem">
       <div style="font-size:.7rem;font-weight:700;color:var(--muted);margin-bottom:.35rem;text-transform:uppercase;letter-spacing:.06em">How was the feed prepared?</div>
       <div style="display:flex;gap:.5rem">
         <div class="feed-btn active" id="im-vol" onclick="setInputMethod('vol')">By volume</div>
@@ -746,14 +746,15 @@ select:focus,input:focus{border-color:var(--accent)}
     <!-- Scoop-based -->
     <div id="uc1-scoop-section" class="section-hidden">
       <div class="hint" style="margin-bottom:.5rem;color:var(--warn);font-weight:600">⚠ Use when carer may not be following standard dilution</div>
+      <div class="hint" style="margin-bottom:.5rem">Quick intake estimate from the powder itself — it does not depend on how much water was used, so the concentration setting does not apply here.</div>
       <div class="g2">
         <div>
           <label>Scoops per feed</label>
-          <input type="number" id="scoopsPerFeed" placeholder="e.g. 3" step="0.5" oninput="updateScoopPreview()">
+          <input type="number" id="scoopsPerFeed" placeholder="e.g. 3" step="0.5" oninput="updateScoopPreview();updateFlushPreview()">
         </div>
         <div>
           <label>Feeds per day</label>
-          <input type="number" id="scoopFeedsPerDay" placeholder="e.g. 8" oninput="updateScoopPreview()">
+          <input type="number" id="scoopFeedsPerDay" placeholder="e.g. 8" oninput="updateScoopPreview();updateFlushPreview()">
         </div>
       </div>
       <div id="scoop-preview" class="section-hidden" style="margin-top:.5rem;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:.7rem;font-size:.78rem">
@@ -965,7 +966,7 @@ const FORMULAS = {
       lactogrow3: { name:"Lactogrow Classic Stage 3", age:"1–5y", kcal:68, protein:2.0, fat:2.9, cho:8.0, fibre:0, sodium:49, potassium:104, stdDilution:14.4, scoopG:4.57, stdWaterPerScoop:30, type:"powder", route:["oral"], lactose:true, dha:false, mct:false, allergens:["milk","soy"], notes:"No DHA. Omega 3&6." },
       isomilplus: { name:"Similac Isomil Plus", age:"1–10y", kcal:68.9, protein:2.16, fat:2.91, cho:8.40, fibre:0.24, sodium:32, potassium:87.2, stdDilution:14.53, scoopG:9.687, stdWaterPerScoop:60, type:"powder", route:["oral"], lactose:false, dha:true, mct:false, allergens:["soy"], notes:"SOY-BASED growing-up formula (soy protein isolate). Lactose-free, cow's-milk-free. Sucrose-containing. DHA+AA. FOS 0.24g/100ml. Standard: 3 level scoops (29.06g) + 180ml water = 200ml (145.3g powder → 1L). Sachet: 32.7g + 200ml water = 225ml. Values from Abbott Malaysia product page (per 100g × 0.1453)." },
       pediasure: { name:"PediaSure 3+", age:"3+y", kcal:87.5, protein:2.73, fat:2.92, cho:12.53, fibre:0.31, sodium:33.9, potassium:99.1, stdDilution:19.36, scoopG:7.58, stdWaterPerScoop:38, type:"powder", route:["oral"], lactose:true, glutenFree:true, dha:true, mct:false, allergens:["milk","soy"], notes:"0.91 kcal/ml. Not sole source of nutrition." },
-      peptjnr: { name:"Peptamen Junior", age:"Paeds medical", kcal:102, protein:3.0, fat:3.8, cho:14.0, fibre:0, sodium:68, potassium:134, stdDilution:22.0, scoopG:7.9, stdWaterPerScoop:35, type:"powder", route:["oral","tube"], lactose:false, dha:false, mct:true, allergens:["milk"], notes:"Semi-elemental partially hydrolysed whey. NOT suitable for cows' milk protein allergy. 48% MCT. Multiple concentrations.", multiConc:true, concentrations:{"1.0":{kcal:102,protein:3.0,fat:3.8,cho:14.0,stdDilution:22.0,stdWaterPerScoop:35},"1.25":{kcal:128,protein:3.8,fat:4.8,cho:18.0,stdDilution:27.5,stdWaterPerScoop:28},"1.5":{kcal:153,protein:4.5,fat:5.7,cho:21.0,stdDilution:33.0,stdWaterPerScoop:23}}, peptide:true },
+      peptjnr: { name:"Peptamen Junior", age:"Paeds medical", kcal:102, protein:3.0, fat:3.8, cho:14.0, fibre:0, sodium:68, potassium:134, stdDilution:22.0, scoopG:7.9, stdWaterPerScoop:30, type:"powder", route:["oral","tube"], lactose:false, dha:false, mct:true, allergens:["milk"], notes:"Semi-elemental partially hydrolysed whey. NOT suitable for cows' milk protein allergy. 48% MCT. Made to be mixed at 1.0, 1.25 or 1.5 kcal/ml — recipes follow the manufacturer dosage table (per litre: 28 scoops + 850ml · 35 scoops + 800ml · 42 scoops + 780ml water). Nutrient values are from the international datasheet; the Indian tin is slightly lower (protein 2.8g, sodium 61mg, potassium 119mg per 100ml at 1.0 kcal/ml).", multiConc:true, concentrations:{"1.0":{kcal:102,protein:3.0,fat:3.8,cho:14.0,stdDilution:22.0,stdWaterPerScoop:30},"1.25":{kcal:128,protein:3.8,fat:4.8,cho:18.0,stdDilution:27.5,stdWaterPerScoop:22.9},"1.5":{kcal:153,protein:4.5,fat:5.7,cho:21.0,stdDilution:33.0,stdWaterPerScoop:18.6}}, peptide:true },
       aptamilpepti: { name:"Aptamil Pepti", age:"0–12m", kcal:67, protein:1.6, fat:3.5, cho:7.0, fibre:0.6, sodium:20, potassium:81, stdDilution:15.0, scoopG:4.5, stdWaterPerScoop:30, type:"powder", route:["oral","tube"], lactose:false, glutenFree:true, dha:true, mct:false, ehf:true, cma:true, allergens:["fish"], notes:"Extensively hydrolysed whey. Hypoallergenic — for dietary management of cows' milk protein allergy. GOS/FOS (9:1) prebiotic blend. 100% whey-based. Contains Omega-3 LCPs (DHA/ARA) and nucleotides. Stools may become looser and greener in colour — expected with this formulation. Use only under medical supervision. Food for Special Medical Purposes.", supplement:false },
       nutramigen1: { name:"Nutramigen 1 LGG", age:"0–12m", kcal:68, protein:1.9, fat:3.4, cho:7.5, fibre:0, sodium:33, potassium:73, stdDilution:13.5, scoopG:4.5, stdWaterPerScoop:30, type:"powder", route:["oral","tube"], lactose:false, glutenFree:true, dha:true, mct:false, ehf:true, cma:true, allergens:[], notes:"Extensively hydrolysed CASEIN formula. Hypoallergenic — for dietary management of cow's milk protein allergy (CMPA). Lactose-free. Contains LGG (Lactobacillus rhamnosus GG) probiotic. DHA+ARA. Standard concentration 13.5% (1 level scoop 4.5g per 30ml water; do not pack scoop). Feeding guide: 0–2wk 3 scoops/90ml, 2–4wk 4/120ml, 1–2m 5/150ml, 2–4m 6/180ml, 4–6m 7/210ml. Use under medical supervision. Food for Special Medical Purposes. Values from Thai-market can label.", supplement:false },
       neocatelcp: { name:"Neocate LCP", age:"0–12m", kcal:67, protein:1.8, fat:3.5, cho:7.1, fibre:0, sodium:29.3, potassium:72.9, stdDilution:13.5, scoopG:4.5, stdWaterPerScoop:30, type:"powder", route:["oral","tube"], lactose:false, dha:true, mct:false, aaf:true, cma:true, allergens:[], notes:"AMINO ACID-BASED formula (100% free amino acids; protein shown is protein equivalent). Hypoallergenic — for dietary management of cow's milk protein allergy, multiple food protein allergies and other conditions needing an elemental feed. Lactose-free. DHA+ARA. Nucleotides. Osmolality 340 mOsm/kg. Standard concentration 13.5% (1 level scoop 4.5g per 30ml water; do not pack scoop). Use under medical supervision. Food for Special Medical Purposes. Values from Nutricia 400g tin datasheet (international) — Indian-market label not verified; check scoop size and dilution on the tin.", supplement:false },
@@ -997,7 +998,7 @@ const EBM_FORT = {
   x15:  { kcal:100, protein:1.7, fat:6.0, cho:10.7, tsp:2, label:"EBM + 2 tsp/80ml (100 kcal/100ml)" }
 };
 
-// Shaw, 2015 fortification limits
+// Shaw, 2015 fortification limits — the same table is used in the RCH Formula Manipulation Workshop (2024)
 const SAFETY = {
   "0-6m":  { label:"<6 months",   protPctMin:7,  protPctMax:12, choMin:10, choMax:12, fatMin:5, fatMax:6 },
   "6-12m": { label:"6–12 months", protPctMin:7,  protPctMax:12, choMin:12, choMax:15, fatMin:5, fatMax:6 },
@@ -1050,7 +1051,7 @@ function renderSettingsPanel() {
   const phList = document.getElementById('pharmacy-list');
   phList.innerHTML = settingsData.pharmacies.map((ph, i) => `
     <div class="pharmacy-row">
-      <input type="text" value="${ph}" onchange="settingsData.pharmacies[${i}]=this.value;renderFormulaAvailList()">
+      <input type="text" value="${_esc(ph)}" onchange="renamePharmacy(${i},this.value)">
       <button class="btn-remove-ph" onclick="removePharmacy(${i})">Remove</button>
     </div>`).join('');
 
@@ -1066,10 +1067,10 @@ function renderFormulaAvailList() {
   ];
   list.innerHTML = allFormulas.map(([key, f]) => {
     const avail = settingsData.availability[key] || { pharmacies: [], flavours: '' };
-    const phChecks = settingsData.pharmacies.map(ph => {
+    const phChecks = settingsData.pharmacies.map((ph, pi) => {
       const checked = avail.pharmacies.includes(ph);
-      return `<label class="ph-check-label ${checked?'checked':''}" onclick="togglePharmacy('${key}','${ph}',this)">
-        <input type="checkbox" ${checked?'checked':''} style="display:none"> ${ph}
+      return `<label class="ph-check-label ${checked?'checked':''}" onclick="togglePharmacy('${key}',${pi},this,event)">
+        <input type="checkbox" ${checked?'checked':''} style="display:none"> ${_esc(ph)}
       </label>`;
     }).join('');
     return `
@@ -1077,14 +1078,37 @@ function renderFormulaAvailList() {
         <div class="formula-avail-name">${f.name} <span style="color:var(--muted);font-weight:400;font-size:.72rem">${f.age}</span></div>
         <div class="ph-checks">${phChecks || '<span style="color:var(--muted);font-size:.75rem">Add pharmacies above first</span>'}</div>
         <input class="flavour-input" type="text" placeholder="Flavours (e.g. Vanilla, Chocolate, Strawberry)" 
-          value="${avail.flavours||''}" 
+          value="${_esc(avail.flavours||'')}" 
           onchange="setFlavours('${key}',this.value)"
           oninput="setFlavours('${key}',this.value)">
       </div>`;
   }).join('');
 }
 
-function togglePharmacy(formulaKey, pharmacy, labelEl) {
+// Escape text for safe use inside HTML and quoted attributes (pharmacy names, flavours).
+function _esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function renamePharmacy(idx, val) {
+  const old = settingsData.pharmacies[idx];
+  const name = String(val || '').trim();
+  if(!name || (name !== old && settingsData.pharmacies.includes(name))) { renderSettingsPanel(); return; }
+  settingsData.pharmacies[idx] = name;
+  // Keep every formula's availability ticks pointing at the renamed pharmacy
+  Object.values(settingsData.availability).forEach(a => {
+    const i = a.pharmacies?.indexOf(old);
+    if(i > -1) a.pharmacies[i] = name;
+  });
+  renderFormulaAvailList();
+}
+
+function togglePharmacy(formulaKey, phIdx, labelEl, ev) {
+  // The label wraps a hidden checkbox: one tap fires a second click on that checkbox, which
+  // bubbles back here. Handle only the tap itself, otherwise the tick is undone straight away.
+  if(ev) { if(ev.target !== labelEl) return; ev.preventDefault(); }
+  const pharmacy = settingsData.pharmacies[phIdx];
+  if(pharmacy === undefined) return;
   if(!settingsData.availability[formulaKey]) settingsData.availability[formulaKey] = { pharmacies: [], flavours: '' };
   const arr = settingsData.availability[formulaKey].pharmacies;
   const idx = arr.indexOf(pharmacy);
@@ -1122,7 +1146,7 @@ function saveSettings() {
   saveSettingsData(settingsData);
   closeSettings();
   // Refresh formula info if one is selected
-  if(selectedFormula) renderFormulaInfo(selectedFormula, 'formula-info-box', key);
+  if(selectedFormula && feedType==='formula') renderFormulaInfo(selectedFormula, 'formula-info-box');
 }
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -1151,13 +1175,17 @@ const IV_KCAL = { d5:17, d10:34, d50:170, d5ns:17, d5half:17, tpn:0, ns:0, rl:0 
 const IV_NAMES = {d5:'5% Dextrose',d10:'10% Dextrose',d50:'50% Dextrose',
   d5ns:'D5 + 0.9% NaCl',d5half:'D5 + 0.45% NaCl',tpn:'TPN',ns:'0.9% NaCl',rl:"Ringer's Lactate"};
 
+// Route select of the tab that is actually on screen.
+function activeRoute() {
+  const id = feedType==='btf' ? 'btfRouteSelect' : feedType==='multi' ? 'multiRouteSelect'
+           : (useCase===2 ? 'routeSelect2' : 'routeSelect');
+  return document.getElementById(id)?.value || '';
+}
 function isTubeFed() {
-  const oralOnly = (v) => v === 'Oral' || v === '';
-  const r1 = document.getElementById('routeSelect')?.value || '';
-  const r2 = document.getElementById('routeSelect2')?.value || '';
-  const r3 = document.getElementById('btfRouteSelect')?.value || '';
-  // Show flushes for any non-Oral route that is actually selected
-  return (!oralOnly(r1)) || (!oralOnly(r2)) || (!oralOnly(r3));
+  // Flushes apply only when the route of the feed being entered is a tube route.
+  // (The hidden route selects on other tabs default to NGT and must not count.)
+  const r = activeRoute();
+  return r !== '' && r !== 'Oral';
 }
 
 function updateFluidsCard() {
@@ -1170,39 +1198,57 @@ function updateFluidsCard() {
   updateIVCalc();
 }
 
+// Small numeric reader for inputs
+function _num(id) { return parseFloat(document.getElementById(id)?.value) || 0; }
+
+// Live volume per feed / feeds per day / total volume for the single-feed tabs
+// (formula, EBM, fortified EBM, mixed) — whichever input is on screen.
+function liveFeedTotals() {
+  let vol = 0, freq = 0;
+  if(useCase===2) { vol = _num('uc2-vol'); freq = _num('uc2-freq'); }
+  else if(inputMethod==='scoop' && feedType==='formula') {
+    // Scoop entry: volume is the standard-dilution equivalent of the powder (an estimate)
+    const s = _num('scoopsPerFeed'), f = selectedFormula;
+    freq = _num('scoopFeedsPerDay');
+    vol = (f && f.scoopG && f.stdDilution && s) ? Math.round(s * f.scoopG / (f.stdDilution/100)) : 0;
+  } else { vol = _num('volPerFeed'); freq = _num('feedsPerDay'); }
+  let total = vol * freq;
+  if(feedType==='mixed') { const ev = _num('ebm-vol'), ef = _num('ebm-freq'); total += ev * ef; freq += ef; }
+  return { vol, freq, total };
+}
+// Flushes per feed: blank → 2 (pre + post). An entered 0 means no flushes.
+function _flushPerFeed() {
+  const v = parseFloat(document.getElementById('flush-per-feed')?.value);
+  return (isNaN(v) || v < 0) ? 2 : v;
+}
+// Feeds/day the flushes follow while the "feeds" box is left on auto.
+function _autoFlushFreq() {
+  if(feedType==='multi') return getMultiTotals().totalFeeds;
+  if(feedType==='btf') return _num('btf-freq') + (getBTFFormulaVolFreq().fFreq || 0) + getBtfExtraTotals().totalFeeds;
+  return liveFeedTotals().freq;
+}
+function _flushDesc(fd) {
+  return fd.flushPer === 2 ? `${fd.flushVol}ml pre & ${fd.flushVol}ml post` : `${fd.flushVol}ml × ${fd.flushPer} per feed`;
+}
+
 function syncFlushFeeds() {
-  let freq = 0;
-  if(feedType==='multi') {
-    freq = getMultiTotals().totalFeeds;
-  } else if(feedType==='btf') {
-    const bf = parseFloat(document.getElementById('btf-freq')?.value)||0;
-    const {fFreq} = getBTFFormulaVolFreq ? getBTFFormulaVolFreq() : {fFreq:0};
-    freq = bf + fFreq + getBtfExtraTotals().totalFeeds;
-  } else if(useCase===2) freq = parseFloat(document.getElementById('uc2-freq')?.value)||0;
-  else freq = parseFloat(document.getElementById('feedsPerDay')?.value)||0;
+  const freq = _autoFlushFreq();
   const ff = document.getElementById('flush-feeds');
-  if(ff && freq) ff.placeholder = String(freq);
+  if(ff) ff.placeholder = freq ? String(freq) : 'auto';
   updateFluidSummary();
 }
 
 function updateFlushPreview() {
   syncFlushFeeds();
-  const flushVol  = parseFloat(document.getElementById('flush-vol')?.value) || 0;
-  const perFeed   = parseFloat(document.getElementById('flush-per-feed')?.value) || 2;
-  let freq = parseFloat(document.getElementById('flush-feeds')?.value) || 0;
-  if(!freq) {
-    if(feedType==='multi') freq = getMultiTotals().totalFeeds;
-    else if(feedType==='btf') freq = parseFloat(document.getElementById('btf-freq')?.value)||0;
-    else if(useCase===2) freq = parseFloat(document.getElementById('uc2-freq')?.value)||0;
-    else freq = parseFloat(document.getElementById('feedsPerDay')?.value)||0;
-  }
+  // The blended-feed preview prints the flush total too — keep it in step with route / flush edits
+  if(feedType==='btf' && typeof updateBTFPreview==='function') updateBTFPreview();
+  const fd = getFluidData();
   const preview = document.getElementById('flush-preview');
   if(!preview) return;
-  if(!flushVol || !freq) { preview.classList.add('section-hidden'); return; }
-  const totalFlush = flushVol * perFeed * freq;
+  if(!fd.tubeFed || !fd.flushVol || !fd.flushPer || !fd.flushFreq) { preview.classList.add('section-hidden'); return; }
   preview.classList.remove('section-hidden');
-  preview.innerHTML = `${flushVol}ml × ${perFeed} flushes × ${freq} feeds = <strong>${totalFlush}ml</strong> flush fluid/day`
-    + `<br>Pre-feed: ${flushVol}ml · Post-feed: ${flushVol}ml per feed`;
+  preview.innerHTML = `${fd.flushVol}ml × ${fd.flushPer} flush${fd.flushPer!==1?'es':''} × ${fd.flushFreq} feeds = <strong>${fd.flushTotal}ml</strong> flush fluid/day`
+    + (fd.flushPer===2 ? `<br>Pre-feed: ${fd.flushVol}ml · Post-feed: ${fd.flushVol}ml per feed` : '');
 }
 
 function updateIVCalc() {
@@ -1240,14 +1286,9 @@ function updateFluidSummary() {
     const bFreq = parseFloat(document.getElementById('btf-freq')?.value)||0;
     const {fVol, fFreq} = getBTFFormulaVolFreq();
     feedVol = (bVol*bFreq) + (fVol*fFreq) + getBtfExtraTotals().totalVol;
-  } else if(useCase===2) {
-    const v = parseFloat(document.getElementById('uc2-vol')?.value)||0;
-    const f = parseFloat(document.getElementById('uc2-freq')?.value)||0;
-    feedVol = v * f;
   } else {
-    const v = parseFloat(document.getElementById('volPerFeed')?.value)||0;
-    const f = parseFloat(document.getElementById('feedsPerDay')?.value)||0;
-    feedVol = v * f;
+    // formula / EBM / fortified EBM / mixed — volume, scoop or support entry, whichever is active
+    feedVol = liveFeedTotals().total;
   }
 
   const rows = [];
@@ -1305,14 +1346,8 @@ function updateEFR() {
 function getFluidData() {
   const tubeFed = isTubeFed();
   const flushVol   = parseFloat(document.getElementById('flush-vol')?.value) || 0;
-  const flushPer   = parseFloat(document.getElementById('flush-per-feed')?.value) || 2;
-  let flushFreq = parseFloat(document.getElementById('flush-feeds')?.value) || 0;
-  if(!flushFreq) {
-    if(feedType==='multi') flushFreq = getMultiTotals().totalFeeds;
-    else if(feedType==='btf') flushFreq = (parseFloat(document.getElementById('btf-freq')?.value)||0) + ((getBTFFormulaVolFreq().fFreq)||0) + getBtfExtraTotals().totalFeeds;
-    else if(useCase===2) flushFreq = parseFloat(document.getElementById('uc2-freq')?.value)||0;
-    else flushFreq = parseFloat(document.getElementById('feedsPerDay')?.value)||0;
-  }
+  const flushPer   = _flushPerFeed();
+  const flushFreq  = parseFloat(document.getElementById('flush-feeds')?.value) || _autoFlushFreq();
   const flushTotal = tubeFed ? flushVol * flushPer * flushFreq : 0;
 
   const extraFlushVol  = parseFloat(document.getElementById('extra-flush-vol')?.value) || 0;
@@ -1410,7 +1445,7 @@ function getBTFFormulaVolFreq() {
     if(btfInputMethod==='scoop') {
       const s = parseFloat(document.getElementById('btf-fscoops')?.value)||0;
       const f = parseFloat(document.getElementById('btf-ffreq-s')?.value)||0;
-      const v = btfFormula && s ? Math.round(s * btfFormula.scoopG / (btfFormula.stdDilution/100)) : 0;
+      const v = (btfFormula && btfFormula.scoopG && btfFormula.stdDilution && s) ? Math.round(s * btfFormula.scoopG / (btfFormula.stdDilution/100)) : 0;
       return { fVol: v, fFreq: f, scoopBased: true, scoops: s };
     }
     return { fVol: parseFloat(document.getElementById('btf-fvol')?.value)||0,
@@ -1419,7 +1454,7 @@ function getBTFFormulaVolFreq() {
     if(btfUC2InputMethod==='scoop') {
       const s = parseFloat(document.getElementById('btf-fvol2-scoops')?.value)||0;
       const f = parseFloat(document.getElementById('btf-ffreq2-s')?.value)||0;
-      const v = btfFormula && s ? Math.round(s * btfFormula.scoopG / (btfFormula.stdDilution/100)) : 0;
+      const v = (btfFormula && btfFormula.scoopG && btfFormula.stdDilution && s) ? Math.round(s * btfFormula.scoopG / (btfFormula.stdDilution/100)) : 0;
       return { fVol: v, fFreq: f, scoopBased: true, scoops: s };
     }
     return { fVol: parseFloat(document.getElementById('btf-fvol2')?.value)||0,
@@ -1515,7 +1550,7 @@ function updateBTFPreview() {
   // Scoop preview for UC1
   if(btfInputMethod==='scoop' && scoops && btfFormula) {
     const sp = document.getElementById('btf-scoop-preview');
-    if(sp) { sp.classList.remove('section-hidden'); sp.textContent = `${scoops} scoops = ~${fVol}ml at standard dilution`; }
+    if(sp) { sp.classList.remove('section-hidden'); sp.textContent = fVol ? `${scoops} scoops = ~${fVol}ml at standard dilution` : `${btfFormula.name} is not a scoop-measured powder — enter this feed by volume instead.`; }
   } else {
     const sp = document.getElementById('btf-scoop-preview');
     if(sp) sp.classList.add('section-hidden');
@@ -1542,19 +1577,14 @@ function updateBTFPreview() {
   const totalProt = (btfProtDay!==null || ex.protDay) ? Math.round(((btfProtDay||0)+(fProtDay||0)+ex.protDay)*10)/10 : null;
   const totalVol  = btfTotal + fTotal + ex.totalVol;
 
-  // Flush
-  const flushVol  = parseFloat(document.getElementById('flush-vol')?.value)||0;
-  const flushPer  = parseFloat(document.getElementById('flush-per-feed')?.value)||2;
-  const flushFreq = btfFreq + (fFreq||0) + ex.totalFeeds;
-  const flushTotal= flushVol * flushPer * flushFreq;
-  const extraFlushVol2  = parseFloat(document.getElementById('extra-flush-vol')?.value)||0;
-  const extraFlushFreq2 = parseFloat(document.getElementById('extra-flush-freq')?.value)||0;
-  const extraFlushTotal2 = extraFlushVol2 * extraFlushFreq2;
+  // Flush — same source as the fluid summary and the notes (route gate + manual "feeds" override)
+  const fd = getFluidData();
+  const flushVol = fd.flushVol, flushFreq = fd.flushFreq, flushTotal = fd.flushTotal;
+  const extraFlushTotal2 = fd.extraFlushTotal;
 
   // EER/EFR/targets
   const targetKcal = parseFloat(document.getElementById('targetKcal')?.value)||null;
   const targetProt = parseFloat(document.getElementById('targetProt')?.value)||null;
-  const fd = getFluidData();
 
   let text = `BTF:     ${btfVol}ml × ${btfFreq} feeds = ${btfTotal}ml → ${btfKcalDay} kcal${btfProtDay!==null?`, ${btfProtDay}g protein`:''}
 `;
@@ -1567,7 +1597,7 @@ function updateBTFPreview() {
 `;
   });
   if((btfFormula && fVol && fFreq) || ex.items.length) {
-    if(flushTotal) text += `Flush:   ${flushVol}ml pre & ${flushVol}ml post × ${flushFreq} feeds = ${flushTotal}ml
+    if(flushTotal) text += `Flush:   ${_flushDesc(fd)} × ${flushFreq} feeds = ${flushTotal}ml
 `;
     text += `────────────────────────────────────────
 `;
@@ -1592,17 +1622,23 @@ function setInputMethod(method) {
   // Hide the inactive preview
   if(method==='vol') {
     document.getElementById('scoop-preview')?.classList.add('section-hidden');
+    updateConcVisibility();
     updateVolPreview();
   } else {
     document.getElementById('vol-preview')?.classList.add('section-hidden');
+    updateConcVisibility();   // concentration does not apply to scoop entry
     updateScoopPreview();
   }
+  updateFlushPreview();
+  if(typeof updateStepStatus==='function') updateStepStatus();
 }
 
 function updateScoopPreview() {
   const scoops = parseFloat(document.getElementById('scoopsPerFeed').value);
   const freq   = parseFloat(document.getElementById('scoopFeedsPerDay').value);
-  const f = getEffectiveFormula();
+  // Scoop entry is a quick intake estimate from grams of powder — the concentration
+  // setting never applies, so always use the formula's standard values.
+  const f = feedType==='formula' ? selectedFormula : null;
   const preview = document.getElementById('scoop-preview');
   const previewText = document.getElementById('scoop-preview-text');
 
@@ -1658,7 +1694,7 @@ function updateVolPreview() {
             || parseFloat(document.getElementById('totalVol')?.value) / (parseFloat(document.getElementById('feedsPerDay')?.value)||1)
             || 0;
   const freq = parseFloat(document.getElementById('feedsPerDay')?.value) || 0;
-  const f = getEffectiveFormula();
+  const f = feedType==='formula' ? getEffectiveFormula() : null;   // formula tab only
   const preview = document.getElementById('vol-preview');
   const previewText = document.getElementById('vol-preview-text');
   if(!preview || !previewText) return;
@@ -1675,13 +1711,8 @@ function updateVolPreview() {
 
   // Scoop equivalents at standard dilution
   let scoopLine = '';
-  if(f.scoopG && f.stdDilution && f.stdWaterPerScoop) {
-    const scoopsExact = vol * (f.stdDilution / 100) / f.scoopG;
-    const scoopsR     = Math.round(scoopsExact * 2) / 2;
-    const waterMl     = Math.round(scoopsR * f.stdWaterPerScoop);
-    const scoopLabel  = scoopsR === Math.round(scoopsR) ? scoopsR : scoopsR.toFixed(1);
-    scoopLine = `Prep: ${scoopLabel} scoop${scoopsR!==1?'s':''} (${Math.round(scoopsR*f.scoopG)}g) + ${waterMl}ml water → ${vol}ml\n`;
-  }
+  const pv = prepFor(f, vol);
+  if(pv) scoopLine = `Prep: ${pv.label} scoop${pv.scoops!==1?'s':''} (${pv.grams}g) + ${pv.water}ml water → ${vol}ml${pv.factor!==1?`  (×${pv.factor} strength)`:''}\n`;
 
   let text = `${vol}ml × ${freq} feeds = ${Math.round(totalVol)}ml/day\n`;
   if(scoopLine) text += scoopLine;
@@ -1706,6 +1737,9 @@ function setUseCase(uc) {
   document.getElementById('uc2-section').classList.toggle('section-hidden', uc!==2);
   document.getElementById('calc-btn').textContent = uc===1 ? 'Calculate intake' : 'Calculate Nutrition Support';
   document.getElementById('output-section').style.display='none';
+  updateConcVisibility();
+  if(uc===2) uc2Update();
+  updateFluidsCard();
   if(typeof updateStepStatus==='function') updateStepStatus();
 }
 
@@ -1905,20 +1939,55 @@ function _uc2SolveOther_legacy(changed) {
   updateFluidSummary();
 }
 
+// ── One shared recipe model ───────────────────────────────────────────────────
+// Every preview, working box and note gets its scoops + water from prepFor(), so they
+// can never disagree.
+//   water-per-scoop: at standard strength, exactly what the tin says. For a concentrated
+//     feed (×1.25 / ×1.5) the RCH Formula Manipulation Workshop (2024) rule is used:
+//     divide the tin's water-per-scoop by the factor, rounded to a practical 5ml
+//     (1 per 30ml → 25ml → 20ml · 1 per 50ml → 40ml → 35ml · 1 per 60ml → 50ml → 40ml).
+//   scoops = feed volume ÷ the volume one scoop makes at that ratio (its water plus the
+//     space the powder itself takes up), rounded to the nearest ½ scoop
+//   water  = scoops × water-per-scoop, so the ratio stays right when scoops are rounded
+function _scoopYield(f) { return f.scoopG / (f.stdDilution / 100); }   // ml made by 1 scoop at the tin recipe
+function _scoopDisplacement(f) {                                        // ml of volume one scoop of powder adds
+  let disp = _scoopYield(f) - f.stdWaterPerScoop;
+  if(!(disp > 0)) disp = 0;
+  if(disp > f.scoopG) disp = f.scoopG;
+  return disp;
+}
+function _waterPerScoopExact(f, factor) {                               // RCH: tin water ÷ factor ("technically")
+  return (!factor || factor === 1) ? f.stdWaterPerScoop : f.stdWaterPerScoop / factor;
+}
+function _waterPerScoop(f, factor) {                                    // RCH practical recipe (nearest 5ml)
+  if(!factor || factor === 1) return f.stdWaterPerScoop;
+  return Math.max(5, Math.round(_waterPerScoopExact(f, factor) / 5) * 5);
+}
+function prepFor(f, vol, scoopsGiven) {
+  if(!f || !f.scoopG || !f.stdDilution || !f.stdWaterPerScoop) return null;
+  const factor = f._factor || 1;              // set by getEffectiveFormula() for ×1.25 / ×1.5
+  const waterPerScoop = _waterPerScoop(f, factor);
+  const mlPerScoop = waterPerScoop + _scoopDisplacement(f);   // volume one scoop makes at this ratio
+  const scoops = scoopsGiven || (vol ? Math.round(vol / mlPerScoop * 2) / 2 : 0);
+  if(!(scoops > 0)) return null;
+  return {
+    scoops, factor, waterPerScoop,
+    label: String(Math.round(scoops * 100) / 100),
+    grams: Math.round(scoops * f.scoopG),
+    water: Math.round(scoops * waterPerScoop),
+    makes: Math.round(scoops * mlPerScoop)
+  };
+}
+
 function getScoopInfo(f, vol) {
-  if(!f || !vol || !f.scoopG || !f.stdWaterPerScoop) return null;
-  const factor = formulaConc==='x125'?1.25:formulaConc==='x15'?1.5:1.0;
-  const scoopsExact = vol * (f.stdDilution * factor / 100) / f.scoopG;
-  const scoopsR = Math.round(scoopsExact * 4) / 4;
-  const water = Math.round(scoopsR * f.stdWaterPerScoop);
-  const scoopStr = scoopsR === Math.round(scoopsR) ? scoopsR : scoopsR.toFixed(2);
-  return `${scoopStr} level scoop${scoopsR!==1?'s':''} (${Math.round(scoopsR*f.scoopG)}g) + ${water}ml water → ${vol}ml`;
+  const p = prepFor(f, vol);
+  if(!p) return null;
+  return `${p.label} level scoop${p.scoops!==1?'s':''} (${p.grams}g) + ${p.water}ml water → ${vol}ml`;
 }
 
 // Returns practical (rounded) recommendation + actual kcal from rounded values
 function getPracticalRec(f, totalVolNeeded, freq) {
   if(!f || !f.kcal) return null;
-  const factor = formulaConc==='x125'?1.25:formulaConc==='x15'?1.5:1.0;
 
   // Step 1: round volume per feed to nearest 5ml
   const volExact = totalVolNeeded / freq;
@@ -1926,15 +1995,11 @@ function getPracticalRec(f, totalVolNeeded, freq) {
 
   // Step 2: round scoops to nearest 0.5
   let scoopStr = '', waterMl = 0, powderG = 0;
-  if(f.scoopG && f.stdWaterPerScoop && f.stdDilution) {
-    const scoopsExact = volPractical * (f.stdDilution * factor / 100) / f.scoopG;
-    const scoopsPractical = Math.round(scoopsExact * 2) / 2; // nearest 0.5
-    powderG = Math.round(scoopsPractical * f.scoopG * 10) / 10;
-    waterMl = Math.round(scoopsPractical * f.stdWaterPerScoop / 5) * 5; // nearest 5ml
-    const scoopLabel = scoopsPractical === Math.round(scoopsPractical) 
-      ? scoopsPractical 
-      : scoopsPractical.toFixed(1);
-    scoopStr = `${scoopLabel} scoop${scoopsPractical!==1?'s':''} (${powderG}g) + ${waterMl}ml water`;
+  const pr = prepFor(f, volPractical);
+  if(pr) {
+    powderG = Math.round(pr.scoops * f.scoopG * 10) / 10;
+    waterMl = pr.water;
+    scoopStr = `${pr.label} scoop${pr.scoops!==1?'s':''} (${powderG}g) + ${waterMl}ml water`;
   } else if(f.type === 'sachet') {
     scoopStr = `1 sachet (${f.sachetG}g) + ${f.sachetWater}ml water = ${f.sachetVolume}ml`;
   }
@@ -2061,6 +2126,7 @@ function populateFormulaSelects() {
   const mSel = document.getElementById('mixedFormulaSelect');
   mSel.innerHTML = '<option value="">— select formula —</option>';
   Object.entries(formulas).forEach(([k,f]) => {
+    if(f.supplement) return;   // complete feeds only — a supplement has no energy value to add up
     const opt = document.createElement('option');
     opt.value = k;
     opt.textContent = `${f.name} (${f.age})`;
@@ -2112,6 +2178,10 @@ function setPatientType(type) {
   }
 
   populateFormulaSelects();
+  mixedFormula = null;
+  updateConcVisibility();        // formula cleared → concentration reset
+  updateVolPreview();
+  if(inputMethod==='scoop') updateScoopPreview();
   document.getElementById('adult-formula-note').classList.toggle('section-hidden', type !== 'adult');
 }
 
@@ -2140,6 +2210,10 @@ function setFeedType(type) {
 }
 
 function showFeedSection() {
+  // "By scoops" is a formula-only intake estimate — never carry it into the EBM / mixed tabs
+  if(feedType!=='formula' && inputMethod==='scoop') setInputMethod('vol');
+  const imToggle = document.getElementById('im-toggle');
+  if(imToggle) imToggle.style.display = feedType==='formula' ? '' : 'none';
   ['section-formula','section-ebm','section-ebmfort','section-mixed','section-btf','section-multi'].forEach(id => {
     document.getElementById(id).classList.add('section-hidden');
   });
@@ -2154,6 +2228,9 @@ function showFeedSection() {
     document.getElementById('formula-info-box')?.classList.add('section-hidden');
     document.getElementById('formula-safety')?.classList.add('section-hidden');
   }
+  updateConcVisibility();
+  updateVolPreview();
+  updateFluidsCard();
 }
 
 // ── Formula selection ─────────────────────────────────────────────────────────
@@ -2167,15 +2244,10 @@ function onFormulaChange() {
   selectedFormula = key ? getFormulaObj(key) : null;
   renderFormulaInfo(selectedFormula, 'formula-info-box', key);
 
-  // Show/hide multi-concentration selector for any multiConc formula
-  const isMultiConc = !!(selectedFormula?.multiConc);
-  document.getElementById('peptjnr-conc').classList.toggle('section-hidden', !isMultiConc);
-  if(isMultiConc) renderMultiConcBtns(selectedFormula);
-
-  // Show formula concentration option for paeds non-supplement formulas (but not multiConc formulas)
-  const showConc = patientType==='paeds' && selectedFormula && !selectedFormula.supplement && !isMultiConc;
-  document.getElementById('formula-conc-section').classList.toggle('section-hidden', !showConc);
-  if(showConc) { formulaConc='std'; updateConcBtns(); updateConcRecipe(); }
+  // A newly picked formula always starts at standard strength
+  formulaConc = 'std';
+  updateConcVisibility();
+  if(useCase===2) uc2Update();
   document.getElementById('output-section').style.display='none';
   if(inputMethod==='scoop') updateScoopPreview();
   if(inputMethod==='vol') updateVolPreview();
@@ -2197,7 +2269,7 @@ function buildAvailabilityHTML(key) {
   html += '<div style="font-size:.65rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:.3rem">Availability</div>';
   if(pharmacies.length) {
     html += '<div style="margin-bottom:.25rem">';
-    pharmacies.forEach(ph => { html += `<span class="avail-badge">📍 ${ph}</span>`; });
+    pharmacies.forEach(ph => { html += `<span class="avail-badge">📍 ${_esc(ph)}</span>`; });
     html += '</div>';
   } else {
     html += '<div style="font-size:.72rem;color:var(--muted)">Not marked as available at any pharmacy</div>';
@@ -2205,7 +2277,7 @@ function buildAvailabilityHTML(key) {
   if(flavours) {
     html += '<div style="margin-top:.2rem">';
     flavours.split(',').map(s=>s.trim()).filter(Boolean).forEach(fl => {
-      html += `<span class="flavour-tag">🍦 ${fl}</span>`;
+      html += `<span class="flavour-tag">🍦 ${_esc(fl)}</span>`;
     });
     html += '</div>';
   }
@@ -2233,7 +2305,7 @@ function buildPrepSheet(f) {
     });
   } else if(f.scoopG && f.stdDilution && f.stdWaterPerScoop) {
     headUnit = 'Scoops (powder)';
-    ratio = `1 scoop (${f.scoopG} g) + ${f.stdWaterPerScoop} ml water → ~${Math.round(f.scoopG + f.stdWaterPerScoop)} ml`
+    ratio = `1 scoop (${f.scoopG} g) + ${f.stdWaterPerScoop} ml water → ~${Math.round(_scoopYield(f))} ml`
       + (f.multiConc ? ' · at standard 1.0 strength' : '');
     [30, 60, 90, 100, 120, 150, 180, 200, 210, 240].forEach(vol => {
       const scoopsR = Math.round(vol * (f.stdDilution / 100) / f.scoopG * 2) / 2;
@@ -2241,8 +2313,10 @@ function buildPrepSheet(f) {
       const water = Math.round(scoopsR * f.stdWaterPerScoop);
       const grams = Math.round(scoopsR * f.scoopG);
       const lbl = scoopsR === Math.round(scoopsR) ? scoopsR : scoopsR.toFixed(1);
-      const kcal = f.kcal ? Math.round(f.kcal * vol / 100) : '—';
-      const prot = f.protein ? (f.protein * vol / 100).toFixed(1) : '—';
+      // kcal / protein of the powder actually in the bottle (scoops are rounded to ½)
+      const madeVol = scoopsR * _scoopYield(f);
+      const kcal = f.kcal ? Math.round(f.kcal * madeVol / 100) : '—';
+      const prot = f.protein ? (f.protein * madeVol / 100).toFixed(1) : '—';
       rows += `<tr><td>${vol} ml</td><td>${lbl} (${grams} g)</td><td>${water} ml</td><td>${kcal}</td><td>${prot} g</td></tr>`;
     });
   } else {
@@ -2258,6 +2332,9 @@ function buildPrepSheet(f) {
 
 function renderFormulaInfo(f, boxId, key) {
   const box = document.getElementById(boxId);
+  // Callers that re-render the main box without a key (settings save, tab switch,
+  // concentration change) still get the pharmacy availability panel.
+  if(key === undefined && boxId === 'formula-info-box') key = document.getElementById('formulaSelect')?.value || '';
   if(!f) { box.classList.add('section-hidden'); return; }
   box.classList.remove('section-hidden');
 
@@ -2349,7 +2426,7 @@ function renderFormulaInfo(f, boxId, key) {
         <div style="font-size:.83rem">1 sachet <strong>(${f.sachetG}g)</strong> + <strong>${f.sachetWater}ml</strong> water = <strong>${f.sachetVolume}ml</strong></div>
       </div>`;
   } else if(f.scoopG && f.stdWaterPerScoop) {
-    const finalVolPerScoop = Math.round(f.scoopG + f.stdWaterPerScoop);
+    const finalVolPerScoop = f.stdDilution ? Math.round(_scoopYield(f)) : Math.round(f.scoopG + f.stdWaterPerScoop);
     dilutionHTML = `
       <div style="margin-top:.6rem;padding:.6rem .7rem;background:#eef1f6;border-radius:7px;border:1.5px solid #cbd5e1">
         <div style="font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--accent);margin-bottom:.25rem">Standard Dilution</div>
@@ -2398,39 +2475,76 @@ function renderFormulaInfo(f, boxId, key) {
 }
 
 // ── Concentration ─────────────────────────────────────────────────────────────
-function setFormulaConc(level) {
-  formulaConc = level;
+// The ×1.25 / ×1.5 option applies only to a paediatric, non-supplement, single-strength
+// formula entered by volume. Scoop entry estimates intake from the powder itself, so
+// concentration is irrelevant there. Whenever the option does not apply the setting is
+// reset, so it can never carry over silently to another formula, tab or patient type.
+function _scoopEntry() { return feedType==='formula' && useCase===1 && inputMethod==='scoop'; }
+function concApplies() {
+  return feedType==='formula' && patientType==='paeds' && !!selectedFormula
+    && !selectedFormula.supplement && !selectedFormula.multiConc && !_scoopEntry();
+}
+function concFactor() { return concApplies() ? ({x125:1.25, x15:1.5}[formulaConc] || 1) : 1; }
+function updateConcVisibility() {
+  const show = concApplies();
+  document.getElementById('formula-conc-section').classList.toggle('section-hidden', !show);
+  if(!show) formulaConc = 'std';
+  // Multi-strength formulas (Peptamen etc.) — same rule: hidden for scoop entry
+  const multi = feedType==='formula' && !!selectedFormula?.multiConc && !_scoopEntry();
+  document.getElementById('peptjnr-conc').classList.toggle('section-hidden', !multi);
+  if(multi) renderMultiConcBtns(selectedFormula);
   updateConcBtns();
   updateConcRecipe();
 }
 
+function setFormulaConc(level) {
+  formulaConc = level;
+  updateConcBtns();
+  updateConcRecipe();
+  document.getElementById('output-section').style.display='none';
+  if(inputMethod==='vol') updateVolPreview();
+  if(useCase===2) uc2Update();
+}
+
 function updateConcBtns() {
+  const k = selectedFormula?.kcal;
+  const head  = { std:'Standard', x125:'×1.25', x15:'×1.5' };
+  const small = {
+    std:  `×1.0 · ${k ? Math.round(k) : 67} kcal`,
+    x125: `${k ? Math.round(k*1.25) : 84} kcal/100ml`,
+    x15:  `${k ? Math.round(k*1.5) : 100} kcal/100ml`
+  };
+  const map = {std:'fc-std',x125:'fc-125',x15:'fc-15'};
   ['std','x125','x15'].forEach(l => {
-    const map = {std:'fc-std',x125:'fc-125',x15:'fc-15'};
-    document.getElementById(map[l])?.classList.toggle('active', l===formulaConc);
+    const el = document.getElementById(map[l]); if(!el) return;
+    el.classList.toggle('active', l===formulaConc);
+    el.innerHTML = `${head[l]}<br><small>${small[l]}</small>`;
   });
 }
 
 function updateConcRecipe() {
-  if(!selectedFormula || formulaConc==='std') {
+  const f = getEffectiveFormula();
+  if(!f || !f._concentrated) {
     document.getElementById('conc-recipe').classList.add('section-hidden');
     return;
   }
-  const f = selectedFormula;
-  const factors = {x125:1.25, x15:1.5};
-  const factor = factors[formulaConc];
-  const newDilPct = (f.stdDilution * factor).toFixed(1);
-  const waterPerScoop = Math.round(f.stdWaterPerScoop / factor);
-  const kcalResult = Math.round(f.kcal * factor);
-  const protResult = (f.protein * factor).toFixed(2);
+  const factor = f._factor;
+  const base = selectedFormula;
+  const newDilPct = (base.stdDilution * factor).toFixed(1);
+  const waterPerScoop = Math.round(_waterPerScoop(base, factor));
+  const waterExact = Math.round(_waterPerScoopExact(base, factor));
+  const techNote = waterExact !== waterPerScoop ? `technically ${waterExact}ml · ` : '';
+  const kcalResult = Math.round(f.kcal);
+  const protResult = f.protein.toFixed(2);
 
   const box = document.getElementById('conc-recipe');
   box.classList.remove('section-hidden');
-  box.innerHTML = `<div class="rb-title">Recipe — ${formulaConc==='x125'?'×1.25 (84 kcal/100ml)':'×1.5 (100 kcal/100ml)'}</div>
-    <div>New dilution: <strong>${newDilPct}%</strong> (${f.stdDilution}% × ${factor})</div>
-    <div>Scoop recipe: <strong>1 scoop per ${waterPerScoop}ml water</strong></div>
+  box.innerHTML = `<div class="rb-title">Recipe — ×${factor} (${kcalResult} kcal/100ml)</div>
+    <div>New dilution: <strong>${newDilPct}%</strong> (${base.stdDilution}% × ${factor})</div>
+    <div>Scoop recipe: <strong>1 scoop per ${waterPerScoop}ml water</strong> <span style="color:var(--muted)">(${techNote}standard: 1 per ${base.stdWaterPerScoop}ml)</span></div>
+    <div>By weight (“up to” method): <strong>${newDilPct}g powder</strong>, then add water <strong>up to 100ml</strong> <span style="color:var(--muted)">— more accurate; use for large batches</span></div>
     <div>Energy: <strong>${kcalResult} kcal/100ml</strong> · Protein: <strong>${protResult}g/100ml</strong></div>
-    <div style="margin-top:.3rem;color:var(--muted);font-size:.7rem">Verify with actual tin values. Manipulation is off-label.</div>`;
+    <div style="margin-top:.3rem;color:var(--muted);font-size:.7rem">Method: RCH Formula Manipulation Workshop (2024) — tin water per scoop ÷ ${factor}, rounded for practical use. Verify with actual tin values. Manipulation is off-label.</div>`;
 }
 
 function renderMultiConcBtns(f) {
@@ -2454,6 +2568,9 @@ function setPeptConc(level) {
   if(selectedFormula?.multiConc) renderMultiConcBtns(selectedFormula);
   renderFormulaInfo(selectedFormula, 'formula-info-box');
   updateOutputPreview();
+  document.getElementById('output-section').style.display='none';
+  if(inputMethod==='vol') updateVolPreview();
+  if(useCase===2) uc2Update();
 }
 
 function setEBMFort(level) {
@@ -2517,7 +2634,7 @@ function updateEBMFortInfo() {
       const tsp100 = Math.round(calc.tspPer100ml * 10)/10;
       html += `<div style="font-weight:700;margin-bottom:.3rem">To reach ${fort.kcal} kcal/100ml (RCH additive method):</div>`;
       html += `Add <strong>${gp100}g ${fortName}</strong> (<strong>≈${tsp100} level tsp</strong>) per <strong>100ml EBM</strong>`;
-      html += `<br><span style="font-size:.72rem;color:var(--muted)">Standardised recipe: <strong>1 level tsp (${calc.TSP_G}g) per ${calc.mlPerTsp}ml EBM</strong>. 1 metric tsp ≈ ${calc.TSP_G}g.</span>`;
+      html += `<br><span style="font-size:.72rem;color:var(--muted)">RCH standardised recipe: <strong>${fort.tsp} level tsp per 80ml EBM</strong> (any standard infant formula). Exact for ${fortName}: 1 tsp (${calc.TSP_G}g) per ${calc.mlPerTsp}ml EBM. 1 metric tsp ≈ ${calc.TSP_G}g.</span>`;
       html += `<br><br>`;
       html += `<div style="font-weight:700;margin-bottom:.2rem">Combined nutrition per 100ml:</div>`;
       html += `EBM + ${fortName} provides:<br>`;
@@ -2538,22 +2655,22 @@ function updateEBMFortInfo() {
         html += `&nbsp;• Mix well → delivers approx. <strong>${deliveredKcal} kcal/100ml</strong>`;
       }
 
-      // Shaw fortification limits
-      const ageGroup = document.getElementById('ageGroup')?.value||'';
-      const limKey = ageGroup==='0-6m'||ageGroup==='preterm'?'0-6m':ageGroup==='6-12m'?'6-12m':ageGroup==='1-2y'?'1-2y':'older';
-      const lim = SAFETY[limKey];
-      if(lim) {
+      // Shaw fortification limits. Fortified EBM is an infant feed and the calculator no
+      // longer asks for age, so both infant bands are shown rather than guessing one.
+      html += `<br><br><div style="font-weight:700;margin-bottom:.2rem">Fortification limits (Shaw, 2015):</div>`;
+      ['0-6m','6-12m'].forEach(limKey => {
+        const lim = SAFETY[limKey];
         const protPct = Math.round(calc.actualProt * 4 / calc.actualKcal * 100);
         const protOk = protPct>=lim.protPctMin && protPct<=lim.protPctMax;
         const choOk  = calc.actualCho>=lim.choMin && calc.actualCho<=lim.choMax;
-        const fatOk  = calc.actualFat<=lim.fatMax;
-        html += `<br><br><div style="font-weight:700;margin-bottom:.2rem">Fortification limits (Shaw, 2015) — ${lim.label}:</div>`;
-        html += `<span style="${protOk?'color:#166534':'color:#9f1239'}">Protein: ${protPct}% [${lim.protPctMin}–${lim.protPctMax}%] ${protOk?'✓':'⚠'}</span> &nbsp;`;
-        html += `<span style="${choOk?'color:#166534':'color:#9f1239'}">CHO: ${calc.actualCho}g [${lim.choMin}–${lim.choMax}g] ${choOk?'✓':'⚠'}</span> &nbsp;`;
         const fatRangeE = lim.fatMin?`${lim.fatMin}–${lim.fatMax}g`:`≤${lim.fatMax}g`;
         const fatOkE = lim.fatMin?(calc.actualFat>=lim.fatMin&&calc.actualFat<=lim.fatMax):calc.actualFat<=lim.fatMax;
-        html += `<span style="${fatOkE?'color:#166534':'color:#9f1239'}">Fat: ${calc.actualFat}g [${fatRangeE}] ${fatOkE?'✓':'⚠'}</span>`;
-      }
+        const col = ok => ok ? 'color:#166534' : 'color:#9f1239';
+        html += `<div><span style="color:var(--muted)">${lim.label}:</span> `
+          + `<span style="${col(protOk)}">Protein: ${protPct}% [${lim.protPctMin}–${lim.protPctMax}%] ${protOk?'✓':'⚠'}</span> &nbsp;`
+          + `<span style="${col(choOk)}">CHO: ${calc.actualCho}g [${lim.choMin}–${lim.choMax}g] ${choOk?'✓':'⚠'}</span> &nbsp;`
+          + `<span style="${col(fatOkE)}">Fat: ${calc.actualFat}g [${fatRangeE}] ${fatOkE?'✓':'⚠'}</span></div>`;
+      });
     }
   } else {
     html = `<strong>${fort.kcal} kcal/100ml target</strong><br>`;
@@ -2585,15 +2702,21 @@ function onTotalVolManual() {
 function getEffectiveFormula() {
   if(!selectedFormula) return null;
   if(selectedFormula.multiConc) {
-    const c = selectedFormula.concentrations[peptConc];
-    const baseC = selectedFormula.concentrations['1.0'];
+    const baseC = selectedFormula.concentrations['1.0'] || Object.values(selectedFormula.concentrations)[0];
+    const c = selectedFormula.concentrations[peptConc] || baseC;
+    const ratio = c.kcal / baseC.kcal;
     // Use concentration's own prep data if stored, otherwise derive from powder ratio
-    const stdDilution = c.stdDilution ?? (selectedFormula.stdDilution * c.kcal / baseC.kcal);
-    const stdWaterPerScoop = c.stdWaterPerScoop ?? Math.round(selectedFormula.stdWaterPerScoop / (c.kcal / baseC.kcal));
-    return { ...selectedFormula, ...c, stdDilution, stdWaterPerScoop };
+    const stdDilution = c.stdDilution ?? (selectedFormula.stdDilution * ratio);
+    const stdWaterPerScoop = c.stdWaterPerScoop ?? Math.round(selectedFormula.stdWaterPerScoop / ratio);
+    // Sodium / potassium are stored for the 1.0 strength only. More powder per 100ml means
+    // proportionally more electrolytes, so scale them by the powder ratio unless given.
+    const powderRatio = (c.stdDilution && baseC.stdDilution) ? c.stdDilution / baseC.stdDilution : ratio;
+    const sodium    = c.sodium    ?? Math.round(selectedFormula.sodium    * powderRatio * 10) / 10;
+    const potassium = c.potassium ?? Math.round(selectedFormula.potassium * powderRatio * 10) / 10;
+    return { ...selectedFormula, ...c, stdDilution, stdWaterPerScoop, sodium, potassium };
   }
-  if(formulaConc !== 'std' && patientType==='paeds') {
-    const factor = formulaConc==='x125'?1.25:1.5;
+  const factor = concFactor();
+  if(factor !== 1) {
     return {
       ...selectedFormula,
       kcal: Math.round(selectedFormula.kcal * factor * 10)/10,
@@ -2702,7 +2825,7 @@ function _calculate() {
       alert('Please enter feeds/day or volume/feed — the calculator will solve the other.');
       return;
     }
-  } else if(inputMethod === 'scoop') {
+  } else if(inputMethod === 'scoop' && feedType === 'formula') {
     // Scoop-based intake — calculate directly from powder mass, bypass volume
     route = document.getElementById('routeSelect').value;
     const scoops   = parseFloat(document.getElementById('scoopsPerFeed').value);
@@ -2711,7 +2834,8 @@ function _calculate() {
     if(!selectedFormula || !selectedFormula.scoopG || !selectedFormula.stdDilution) {
       alert('Please select a formula with scoop information.'); return;
     }
-    const f = getEffectiveFormula();
+    // Nutrition comes from grams of powder, so dilution / concentration settings are irrelevant
+    const f = selectedFormula;
     const powderPerFeed = scoops * f.scoopG;
     const powderPerDay  = powderPerFeed * feedsPerDay;
     // Nutrition per gram of powder
@@ -2840,7 +2964,9 @@ function calcMixed(ebmVol, ebmFreq, ebmKcal, formulaF, fVol, fFreq) {
   const protDay = Math.round((ebmProt * ebmTotal/100 + formulaF.protein * fTotal/100) * 10)/10;
   const fatDay  = Math.round((4.2 * ebmTotal/100 + formulaF.fat * fTotal/100) * 10)/10;
   const choDay  = Math.round((7.3 * ebmTotal/100 + formulaF.cho * fTotal/100) * 10)/10;
-  return { kcalDay, protDay, fatDay, choDay, naDay:null, kDay:null, totalVol, volPerFeed:fVol, feedsPerDay:fFreq, ebmVol, ebmFreq, ebmTotal, fTotal, mixed:true };
+  const naDay   = Math.round(EBM_REF.sodium * ebmTotal/100 + (formulaF.sodium||0) * fTotal/100);
+  const kDay    = Math.round(EBM_REF.potassium * ebmTotal/100 + (formulaF.potassium||0) * fTotal/100);
+  return { kcalDay, protDay, fatDay, choDay, naDay, kDay, totalVol, volPerFeed:fVol, feedsPerDay:fFreq, ebmVol, ebmFreq, ebmTotal, fTotal, mixed:true };
 }
 
 function adequacyBar(label, value, target, unit) {
@@ -2960,16 +3086,16 @@ function buildPrepInstructions(f, vol, freq, route, concLevel, fortLevel, fortF)
         lines.push('');
         lines.push(`  Target per 100ml:    ${calc.actualKcal} kcal · ${calc.actualProt}g protein · ${calc.actualFat}g fat · ${calc.actualCho}g CHO`);
         lines.push(`  Delivered (rounded): approx. ${deliveredKcal} kcal/100ml`);
-        lines.push(`  Standardised recipe: 1 level tsp (${calc.TSP_G}g) per ${calc.mlPerTsp}ml EBM`);
+        lines.push(`  RCH standardised recipe: ${fort.tsp} level tsp per 80ml EBM  (exact for ${fortName}: 1 tsp (${calc.TSP_G}g) per ${calc.mlPerTsp}ml)`);
       } else {
         const tspExact = fort.tsp * (vol/80);
         const tspP = Math.round(tspExact*2)/2;
         const tspStr = tspP===Math.round(tspP)?String(tspP):tspP.toFixed(1);
-        const ebmVol = Math.round(vol - tspP*2.5);
+        const ebmVol = Math.round(vol);
         lines.push(`  TO MAKE ${vol}ml FORTIFIED EBM:`);
         lines.push(`  1. Measure ${ebmVol}ml EBM`);
         lines.push(`  2. Add ${tspStr} level tsp formula powder`);
-        lines.push(`  3. Mix gently → approx. ${vol}ml`);
+        lines.push(`  3. Mix gently until fully dissolved`);
       }
     }
     lines.push('');
@@ -2986,29 +3112,14 @@ function buildPrepInstructions(f, vol, freq, route, concLevel, fortLevel, fortF)
         lines.push(`  Use ${vol}ml per feed (discard remainder promptly).`);
       }
     } else if(f.scoopG && f.stdWaterPerScoop) {
-      // Work out scoops needed for the requested volume
-      const factor = concLevel==='x125'?1.25:concLevel==='x15'?1.5:1.0;
-      const waterPerScoop = Math.round(f.stdWaterPerScoop / factor);
-      // How many scoops for this volume?
-      // At standard: stdWaterPerScoop water needs 1 scoop, total volume = water + displaced powder
-      // Approx: vol / (waterPerScoop + scoopG) * waterPerScoop = water needed
-      // Simpler: scoops = vol * (stdDilution*factor/100) / scoopG
-      const scoopsExact = vol * (f.stdDilution * factor / 100) / f.scoopG;
-      const scoopsRounded = Math.round(scoopsExact * 2) / 2; // round to nearest 0.5 scoop
-      const waterRaw = vol - scoopsRounded * f.scoopG;
-      const waterNeeded = Math.round(waterRaw / 5) * 5; // round to nearest 5ml
-
-      if(concLevel === 'std') {
-        lines.push(`  Add ${scoopsRounded === Math.round(scoopsRounded) ? scoopsRounded : scoopsRounded.toFixed(1)} level scoop${scoopsRounded!==1?'s':''} (${Math.round(scoopsRounded*f.scoopG)}g powder)`);
-        lines.push(`  to ${waterNeeded}ml previously boiled cooled water.`);
+      // Shared recipe (prepFor): scoops to the nearest ½, water at the right ratio for this strength
+      const p = prepFor(f, vol);
+      if(p) {
+        if(p.factor !== 1) lines.push(`  CONCENTRATED formula — ×${p.factor} (${Math.round(f.kcal)} kcal/100ml):`);
+        lines.push(`  Add ${p.label} level scoop${p.scoops!==1?'s':''} (${p.grams}g powder)`);
+        lines.push(`  to ${p.water}ml previously boiled cooled water.`);
         lines.push(`  Mix well → makes approx. ${vol}ml.`);
-      } else {
-        const concLabel = concLevel==='x125'?'×1.25 (84 kcal/100ml)':'×1.5 (100 kcal/100ml)';
-        lines.push(`  CONCENTRATED formula — ${concLabel}:`);
-        lines.push(`  Add ${scoopsRounded === Math.round(scoopsRounded) ? scoopsRounded : scoopsRounded.toFixed(1)} level scoop${scoopsRounded!==1?'s':''} (${Math.round(scoopsRounded*f.scoopG)}g powder)`);
-        lines.push(`  to ${waterNeeded}ml previously boiled cooled water.`);
-        lines.push(`  Mix well → makes approx. ${vol}ml.`);
-        lines.push(`  (Standard recipe is 1 scoop per ${f.stdWaterPerScoop}ml; this uses 1 per ${waterPerScoop}ml.)`);
+        if(p.factor !== 1) lines.push(`  (Standard recipe is 1 scoop per ${f.stdWaterPerScoop}ml water; this uses 1 per ${Math.round(p.waterPerScoop)}ml — RCH method: ${f.stdWaterPerScoop}ml ÷ ${p.factor}.)`);
       }
       lines.push('  Always add powder to water, not water to powder.');
       lines.push('  Use level scoops — do not pack or heap.');
@@ -3018,10 +3129,8 @@ function buildPrepInstructions(f, vol, freq, route, concLevel, fortLevel, fortF)
     lines.push('PREPARATION:');
     lines.push('  EBM feeds: use expressed breast milk as per usual method.');
     if(mixedFormula && mixedFormula.scoopG) {
-      const scoopsExact = r_global_vol * (mixedFormula.stdDilution / 100) / mixedFormula.scoopG;
-      const scoopsRounded = Math.round(scoopsExact * 4) / 4;
-      const waterNeeded = Math.round(r_global_vol - scoopsRounded * mixedFormula.scoopG);
-      lines.push(`  Formula feeds: ${scoopsRounded === Math.round(scoopsRounded) ? scoopsRounded : scoopsRounded.toFixed(1)} level scoop${scoopsRounded!==1?'s':''} + ${waterNeeded}ml water → ${r_global_vol}ml.`);
+      const p = prepFor(mixedFormula, r_global_vol);
+      if(p) lines.push(`  Formula feeds: ${p.label} level scoop${p.scoops!==1?'s':''} + ${p.water}ml water → ${r_global_vol}ml.`);
     }
   }
 
@@ -3091,17 +3200,14 @@ function _itemTimes(items, idx, total) {
   return mine.length ? ` (${mine.join(', ')})` : '';
 }
 function _scoopsBracket(f, vol) {
-  if(!f||!f.scoopG||!f.stdDilution||!vol) return '';
-  const s=Math.round(vol*(f.stdDilution/100)/f.scoopG*2)/2; if(s<=0) return '';
-  return (s===Math.round(s)?s:s.toFixed(1))+' scoops/feed';
+  const p = prepFor(f, vol); if(!p) return '';
+  return p.label+' scoops/feed';
 }
 function _prepStr(f, vol) {
   if(!f||!vol) return '';
   if(f.type==='sachet'&&f.sachetG&&f.sachetVolume){ const n=vol/f.sachetVolume; const nL=n===Math.round(n)?n:n.toFixed(1); return `${nL} sachet${n!==1?'s':''} + ${Math.round(n*f.sachetWater)}ml water = ${Math.round(vol)}ml per feed`; }
-  if(!f.scoopG||!f.stdDilution||!f.stdWaterPerScoop) return '';
-  const s=Math.round(vol*(f.stdDilution/100)/f.scoopG*2)/2; if(s<=0) return '';
-  const sL=s===Math.round(s)?s:s.toFixed(1);
-  return `${sL} scoop${s!==1?'s':''} + ${Math.round(s*f.stdWaterPerScoop)}ml water = ${Math.round(vol)}ml per feed`;
+  const p = prepFor(f, vol); if(!p) return '';
+  return `${p.label} scoop${p.scoops!==1?'s':''} + ${p.water}ml water = ${Math.round(vol)}ml per feed`;
 }
 function _conciseTail(r, ctx) {
   const fd=getFluidData(); const { targetKcal, targetProt, weight }=ctx; const out=[];
@@ -3267,7 +3373,7 @@ function buildConciseNote(r, ctx) {
   const { route, vol, freq } = ctx;
   const fd=getFluidData();
   const q=_qLabel();
-  const flush=(fd.tubeFed&&fd.flushVol>0)?` with ${fd.flushVol}ml pre & ${fd.flushVol}ml post flush`:'';
+  const flush=(fd.tubeFed&&fd.flushVol>0&&fd.flushPer>0)?(fd.flushPer===2?` with ${fd.flushVol}ml pre & ${fd.flushVol}ml post flush`:` with ${fd.flushVol}ml flush x${fd.flushPer} per feed`):'';
   const lines=[];
 
   if(feedType==='multi' || feedType==='btf' || r.btfBased){
@@ -3285,13 +3391,25 @@ function buildConciseNote(r, ctx) {
   let feedName='feed', nameBracket='', prepLine='';
   if(feedType==='formula' && selectedFormula){
     const f=getEffectiveFormula();
-    feedName=f.name;
+    // Name the strength, so a concentrated or 1.5 kcal/ml feed is never read as standard
+    feedName=f.name + (f._concentrated ? ` ×${f._factor} (${Math.round(f.kcal)} kcal/100ml)` : ((f.multiConc && !r.scoopBased) ? ` ${peptConc} kcal/ml` : ''));
     if(!_supportMode()){ const b = r.scoopBased ? `${r.scoopsPerFeed} scoops/feed` : _scoopsBracket(f,vol); if(b) nameBracket=` (${b})`; }
     if(_supportMode()){ const p=_prepStr(f,vol); if(p) prepLine=`  prep: ${p}`; }
   } else if(feedType==='ebm'){ feedName='EBM';
   } else if(feedType==='ebmfort'){ const fk=document.getElementById('ebmFortFormula')?.value; const ff=fk?FORMULAS.paediatric.formulas[fk]:null; feedName=`fortified EBM${ff?' + '+ff.name:''}`;
   } else if(feedType==='mixed'){ feedName=`EBM + ${mixedFormula?mixedFormula.name:'formula'}`; }
 
+  if(feedType==='mixed' && r.mixed){
+    // EBM feeds + formula feeds: count them all, list each part
+    const tot=(r.ebmFreq||0)+freq;
+    lines.push(`${route} ${q} x ${tot} feeds/day${_windowStr(tot)}${flush}:`);
+    if(r.ebmFreq) lines.push(`  EBM ${r.ebmVol}ml x${r.ebmFreq}`);
+    const mName=mixedFormula?mixedFormula.name:'Formula';
+    const mb=(!_supportMode()&&mixedFormula)?_scoopsBracket(mixedFormula,vol):'';
+    lines.push(`  ${mName} ${vol}ml x${freq}${mb?` (${mb})`:''}`);
+    if(_supportMode()&&mixedFormula){ const p=_prepStr(mixedFormula,vol); if(p) lines.push(`  prep: ${p}`); }
+    return lines.concat(_conciseTail(r,ctx)).join('\n');
+  }
   lines.push(`${route} ${vol}ml ${q} x ${freq} feeds/day${_windowStr(freq)} with ${feedName}${nameBracket}${flush}`);
   if(prepLine) lines.push(prepLine);
   return lines.concat(_conciseTail(r,ctx)).join('\n');
@@ -3309,7 +3427,7 @@ function renderNotesOutput(r, targetKcal, targetProt, weight, ageGroup, route, v
 
   // ── UC2: working + prescription ──
   if(useCase===2 && feedType!=='btf') {
-    const f2 = getEffectiveFormula();
+    const f2 = feedType==='formula' ? getEffectiveFormula() : null;   // formula tab only
     if(f2 && targetKcal) {
       const totalVolNeeded = Math.round(targetKcal / f2.kcal * 100);
       const practical = getPracticalRec(f2, totalVolNeeded, freq);
@@ -3346,7 +3464,7 @@ function renderNotesOutput(r, targetKcal, targetProt, weight, ageGroup, route, v
         const gp100N = Math.round(calcN.powderGPer100ml*100)/100;
         const tsp100N = Math.round(calcN.tspPer100ml*10)/10;
         lines.push(`          Target: ${fort.kcal} kcal/100ml (RCH additive)`);
-        lines.push(`          Add ${gp100N}g (≈${tsp100N} tsp) ${fortNameN} per 100ml EBM  |  1 tsp (${calcN.TSP_G}g) per ${calcN.mlPerTsp}ml EBM`);
+        lines.push(`          Add ${gp100N}g (≈${tsp100N} tsp) ${fortNameN} per 100ml EBM  |  RCH standard recipe: ${fort.tsp} tsp per 80ml EBM`);
         lines.push(`          Combined: ${calcN.actualKcal} kcal · ${calcN.actualProt}g protein · ${calcN.actualFat}g fat · ${calcN.actualCho}g CHO per 100ml`);
       } else {
         lines.push(`          ${fort.tsp} tsp per 80ml EBM → approx. ${fort.kcal} kcal/100ml`);
@@ -3417,7 +3535,7 @@ function renderNotesOutput(r, targetKcal, targetProt, weight, ageGroup, route, v
       lines.push('FLUID BALANCE:');
       lines.push(`  Fluid from feed:              ${feedVol}ml/day`);
       if(fd.flushTotal > 0) {
-        lines.push(`  Fluid from feed flushes:      ${fd.flushTotal}ml/day  (${fd.flushVol}ml pre & ${fd.flushVol}ml post × ${fd.flushFreq} feeds)`);
+        lines.push(`  Fluid from feed flushes:      ${fd.flushTotal}ml/day  (${_flushDesc(fd)} × ${fd.flushFreq} feeds)`);
       }
       if(fd.extraFlushTotal > 0) {
         lines.push(`  Fluid from additional flushes:${fd.extraFlushTotal}ml/day  (${fd.extraFlushVol}ml × ${fd.extraFlushFreq})`);
@@ -3516,9 +3634,11 @@ function renderBTFNotes(r, targetKcal, targetProt, weight, route) {
   const exItems = r.extraItems || [];
   const exFeeds = exItems.reduce((s,it) => s + it.freq, 0);
   const totalFeeds = r.btfFreq + (fFreq||0) + exFeeds;
-  const flushVol   = fd.flushVol;
-  const flushPer   = fd.flushPer;
-  const flushTotal = flushVol * flushPer * totalFeeds;
+  // Flush figures come from getFluidData(), so the route (oral = no flushes) and a manually
+  // entered "feeds" count are respected exactly as in the fluid summary and concise note.
+  const flushVol   = fd.tubeFed ? fd.flushVol : 0;
+  const flushTotal = fd.flushTotal;
+  const flushFeeds = fd.flushFreq;
   const feedFluid  = r.totalVol || 0;
   const totalFluid = feedFluid + flushTotal + fd.extraFlushTotal + (fd.ivVolDay||0);
   const intervalMin = _intervalMin();
@@ -3539,7 +3659,7 @@ function renderBTFNotes(r, targetKcal, targetProt, weight, route) {
     exItems.forEach(it => {
       lines.push(`Formula: ${it.f.name} — ${it.vol}ml × ${it.freq} feeds = ${it.total}ml → ${Math.round(it.f.kcal*it.total/100)} kcal, ${Math.round(it.f.protein*it.total/100*10)/10}g protein`);
     });
-    if(flushTotal) lines.push(`Flush:   ${flushVol}ml pre & ${flushVol}ml post feeds × ${totalFeeds} feeds = ${flushTotal}ml`);
+    if(flushTotal) lines.push(`Flush:   ${_flushDesc(fd)} × ${flushFeeds} feeds = ${flushTotal}ml`);
     if(fd.extraFlushTotal) lines.push(`Extra flushes: ${fd.extraFlushTotal}ml/day`);
     lines.push('');
     const totalKcalWithIV = r.kcalDay + (fd.ivKcalDay||0);
@@ -3555,8 +3675,10 @@ function renderBTFNotes(r, targetKcal, targetProt, weight, route) {
   } else {
     // ── UC2: Prescription ─────────────────────────────────────────────────────
     // Header line
-    lines.push(`${route} ${intervalLabel} ${fVol||'?'}ml ${totalFeeds} feeds/day`
-      + (flushVol ? ` with ${flushVol}ml water flush pre & ${flushVol}ml water flush post feeds` : ''));
+    // Show a per-feed volume in the header only when blended and formula feeds share it
+    const hdrVol = !fVol ? `${r.btfVol}ml ` : (fVol===r.btfVol ? `${fVol}ml ` : '');
+    lines.push(`${route} ${intervalLabel} ${hdrVol}${totalFeeds} feeds/day`
+      + (flushTotal ? (fd.flushPer===2 ? ` with ${flushVol}ml water flush pre & ${flushVol}ml water flush post feeds` : ` with ${flushVol}ml water flush x${fd.flushPer} per feed`) : ''));
     lines.push('');
 
     if(btfFormula) lines.push(`Formula: ${btfFormula.name} (${btfFormula.kcal} kcal/100ml | ${btfFormula.protein}g protein/100ml)`);
@@ -3591,14 +3713,10 @@ function renderBTFNotes(r, targetKcal, targetProt, weight, route) {
     lines.push('');
 
     // Dilution — per day total scoops
-    if(btfFormula && fVol && btfFormula.scoopG && btfFormula.stdDilution) {
-      const scoopsPerFeed = scoopBased && scoops ? scoops : fVol*(btfFormula.stdDilution/100)/btfFormula.scoopG;
-      const scoopsPerDay  = scoopsPerFeed * fFreq;
-      const scoopsR = Math.round(scoopsPerFeed*2)/2;
-      const water   = Math.round(fVol - scoopsR*btfFormula.scoopG);
-      const sLabel  = scoopsR===Math.round(scoopsR)?scoopsR:scoopsR.toFixed(1);
+    const bp = (btfFormula && fVol) ? prepFor(btfFormula, fVol, (scoopBased && scoops) ? scoops : null) : null;
+    if(bp) {
       lines.push('PREPARATION (per formula feed):');
-      lines.push(`Add ${sLabel} level scoop${scoopsR!==1?'s':''} (${Math.round(scoopsR*btfFormula.scoopG)}g) to ${water}ml water.`);
+      lines.push(`Add ${bp.label} level scoop${bp.scoops!==1?'s':''} (${bp.grams}g) to ${bp.water}ml water.`);
       lines.push(`Mix well → makes approx. ${fVol}ml. Use level scoops, do not pack or heap.`);
       lines.push('');
     }
@@ -3673,9 +3791,12 @@ function clearAll() {
   selectedFormula=null;
   document.getElementById('formula-info-box').classList.add('section-hidden');
   document.getElementById('formula-safety')?.classList.add('section-hidden');
-  document.getElementById('formula-conc-section').classList.add('section-hidden');
-  document.getElementById('peptjnr-conc').classList.add('section-hidden');
+  ['scoopsPerFeed','scoopFeedsPerDay'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  formulaConc='std';
+  updateConcVisibility();
+  updateVolPreview(); updateScoopPreview(); updateFlushPreview();
   refreshAllCombos();
+  if(typeof updateStepStatus==='function') updateStepStatus();
 }
 
 // ── Searchable formula combobox + favourites / recents ───────────────────────
@@ -4129,6 +4250,7 @@ function updateStepStatus() {
   if(feedType === 'multi') s3 = multiReady;
   else if(feedType === 'btf') s3 = !!_fieldVal('btf-vol') && !!_fieldVal('btf-freq');
   else if(useCase === 2) s3 = !!_fieldVal('uc2-vol') || !!_fieldVal('uc2-freq');
+  else if(_scoopEntry()) s3 = !!_fieldVal('scoopsPerFeed') && !!_fieldVal('scoopFeedsPerDay');
   else s3 = !!_fieldVal('volPerFeed') && !!_fieldVal('feedsPerDay');
   const s4 = !!_fieldVal('flush-vol') || !!_fieldVal('extra-flush-vol') || !!_fieldVal('iv-type');
   _setStepBadge('sb1', s1, 1);
@@ -4138,9 +4260,9 @@ function updateStepStatus() {
 
   // Primary-action readiness cue
   const need = [];
-  if(!s1) need.push('weight & age');
+  if(!s1) need.push('weight');
   if(!s2) need.push('formula');
-  if(!s3) need.push('volume & frequency');
+  if(!s3) need.push(_scoopEntry() ? 'scoops & feeds per day' : 'volume & frequency');
   const hint = document.getElementById('calc-readiness');
   const btn = document.getElementById('calc-btn');
   if(hint && btn) {
